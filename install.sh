@@ -155,13 +155,17 @@ APT_LOCK_OPT=(-o DPkg::Lock::Timeout=60)
 check_environment() {
     # Best effort: bootstrap the two tools the installer itself needs
     if ! command -v curl &>/dev/null || ! command -v tar &>/dev/null; then
-        case "$PKG_MANAGER" in
-            apt)    _sudo env DEBIAN_FRONTEND=noninteractive apt-get update -qq "${APT_LOCK_OPT[@]}" >/dev/null 2>&1 && touch /tmp/eterna_apt_updated || true
-                    _sudo env DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends "${APT_LOCK_OPT[@]}" curl tar >/dev/null 2>&1 || true ;;
-            pacman) _sudo pacman -S --noconfirm --needed curl tar >/dev/null 2>&1 || true ;;
-            dnf)    _sudo dnf install -y curl tar >/dev/null 2>&1 || true ;;
-            zypper) _sudo zypper install -y curl tar >/dev/null 2>&1 || true ;;
-        esac
+        local _s=""
+        [ "${EUID:-$(id -u)}" -ne 0 ] && command -v sudo &>/dev/null && _s="sudo"
+        run_with_spinner "Preparing prerequisites" bash -c "
+            case '$PKG_MANAGER' in
+                apt)    $_s env DEBIAN_FRONTEND=noninteractive apt-get update -qq ${APT_LOCK_OPT[*]} >/dev/null 2>&1 && touch /tmp/eterna_apt_updated || true
+                        $_s env DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends ${APT_LOCK_OPT[*]} curl tar >/dev/null 2>&1 || true ;;
+                pacman) $_s pacman -S --noconfirm --needed curl tar >/dev/null 2>&1 || true ;;
+                dnf)    $_s dnf install -y curl tar >/dev/null 2>&1 || true ;;
+                zypper) $_s zypper install -y curl tar >/dev/null 2>&1 || true ;;
+            esac
+        " || true
     fi
     if ! command -v curl &>/dev/null; then
         echo "Error: curl is required to run the installer." >&2
@@ -805,10 +809,7 @@ install_system() {
                 _sudo apt-get update -qq "${APT_LOCK_OPT[@]}" >/dev/null 2>&1 && touch /tmp/eterna_apt_updated || true
             fi
         fi
-        local _sys_total=${#to_install[@]}
-        _spinner_set_msg "Installing system packages (0/${_sys_total})"
         pkg_install "${to_install[@]}" >/dev/null 2>&1 || true
-        _spinner_set_msg "Installing system packages (${_sys_total}/${_sys_total})"
     fi
 
     # Fallback: if host tmux is missing or < 3.4 (e.g. Ubuntu 22.04 tmux 3.2a),
@@ -1145,7 +1146,7 @@ install_git_docker() {
     if command -v git &>/dev/null; then
         slide_out "  ${GRAY}ℹ Git is already installed — skipped.${RESET}"
     elif opt_forced "git" || ask_slide "Git" "Install" "Version control system (recommended)."; then
-        pkg_install git
+        run_with_spinner "Installing Git" pkg_install git || true
         command -v git &>/dev/null && slide_out "  ${VIOLET}✔${RESET} Git installed."
     else
         has_tty && slide_out "  ${GRAY}ℹ Git skipped.${RESET}"
@@ -1367,9 +1368,10 @@ configure_env() {
     chmod +x "$HOME/.config/eterna/bin/"* 2>/dev/null || true
     find "$HOME/.config/eterna/stack" -name "*.sh" -exec chmod +x {} \; 2>/dev/null || true
     find "$HOME/.config/eterna/config" -name "*.sh" -exec chmod +x {} \; 2>/dev/null || true
-    # eterna launcher: user-level symlink + PATH hook (no root needed)
+    # eterna launcher: user-level symlink + system-wide symlink (immediate PATH availability) + PATH hook
     mkdir -p "$ETERNA_LOCAL_BIN"
     ln -sf "$HOME/.config/eterna/bin/eterna" "$ETERNA_LOCAL_BIN/eterna"
+    _sudo ln -sf "$HOME/.config/eterna/bin/eterna" /usr/local/bin/eterna 2>/dev/null || true
     vendor_path_hook
 
     # Secure user directory for admin notes and personal storage (0700)
