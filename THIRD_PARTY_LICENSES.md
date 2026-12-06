@@ -16,7 +16,7 @@ Complete license texts (and `NOTICE` files where applicable) for vendored binari
 
 | Utility | Version | Category | Author / Copyright | Upstream Repository | License | Local License File |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **ttyd** | 1.7.7 | vendor-core | © Shuanglei Tao | [tsl0922/ttyd](https://github.com/tsl0922/ttyd) | MIT | [upstream LICENSE](https://github.com/tsl0922/ttyd/blob/master/LICENSE) · `licenses/ttyd-LICENSE.txt` |
+| **ttyd** | 1.7.7 | vendor-core | © Shuanglei Tao | [tsl0922/ttyd](https://github.com/tsl0922/ttyd) | MIT (static `-DLWS_WITH_HTTP2=OFF`: libwebsockets MIT, OpenSSL Apache-2.0, libuv MIT, json-c MIT, zlib, musl MIT) | [upstream LICENSE](https://github.com/tsl0922/ttyd/blob/master/LICENSE) · `licenses/ttyd-LICENSE.txt` |
 | **btop** | v1.4.8 | vendor-core | © 2021 aristocratos (Jakob P. Liljenberg) | [aristocratos/btop](https://github.com/aristocratos/btop) | Apache-2.0 | [upstream LICENSE](https://github.com/aristocratos/btop/blob/v1.4.8/LICENSE) · `licenses/btop-LICENSE.txt` |
 | **nnn** | v5.3 | vendor-core | © 2014 Lazaros Koromilas et al. | [jarun/nnn](https://github.com/jarun/nnn) | BSD-2-Clause | [upstream LICENSE](https://github.com/jarun/nnn/blob/v5.3/LICENSE) · `licenses/nnn-LICENSE.txt` |
 | **micro** | v2.0.15 | vendor-core | © 2016 Zachary Yedidia | [zyedidia/micro](https://github.com/zyedidia/micro) | MIT | [upstream LICENSE](https://github.com/zyedidia/micro/blob/v2.0.15/LICENSE) · `licenses/micro-LICENSE.txt` |

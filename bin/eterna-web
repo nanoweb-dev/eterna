@@ -106,29 +106,6 @@ fi
 
 PORT=9009
 
-# ── Load or initialize credentials ───────────────────────────────────────────
-AUTH_SCRIPT=""
-for _a in "$SCRIPT_DIR/../config/auth/auth.sh" "$HOME/.config/eterna/config/auth/auth.sh"; do
-    if [ -f "$_a" ]; then AUTH_SCRIPT="$_a"; break; fi
-done
-
-if [ -n "$AUTH_SCRIPT" ]; then
-    # Auto-initialize DiceWare credentials on first launch
-    if [ ! -f "$HOME/.config/eterna/auth.env" ]; then
-        bash "$AUTH_SCRIPT" init
-    fi
-    # Source credentials
-    if [ -f "$HOME/.config/eterna/auth.env" ]; then
-        # shellcheck disable=SC1090
-        source "$HOME/.config/eterna/auth.env"
-    fi
-fi
-
-AUTH_FLAGS=()
-if [ -n "$ETERNA_AUTH_USER" ] && [ -n "$ETERNA_AUTH_PASS" ]; then
-    AUTH_FLAGS=("-c" "${ETERNA_AUTH_USER}:${ETERNA_AUTH_PASS}")
-fi
-
 # ── Check SSL / HTTPS certificate ───────────────────────────────────────────
 CERT_SCRIPT=""
 for _c in "$SCRIPT_DIR/../config/cert/cert.sh" "$HOME/.config/eterna/config/cert/cert.sh"; do
@@ -154,6 +131,7 @@ if [ -n "$CERT_SCRIPT" ]; then
     PUB_IP="$(bash "$CERT_SCRIPT" detect-ip 2>/dev/null || true)"
 fi
 
+_DID_CERT_SETUP=0
 if [ -n "$PUB_IP" ] && [ "$IS_SSL" != "true" ]; then
     # Public node detected without valid ETERNA SSL certificate:
     # 1) Offer existing host certificates (e.g. /etc/letsencrypt/live) without touching port 80
@@ -167,17 +145,19 @@ if [ -n "$PUB_IP" ] && [ "$IS_SSL" != "true" ]; then
             SSL_FLAGS=("-S" "-C" "$SSL_DIR/cert.pem" "-K" "$SSL_DIR/privkey.pem")
             DOMAIN="$(bash "$CERT_SCRIPT" get-domain 2>/dev/null || echo "localhost")"
             IS_SSL=true
+            _DID_CERT_SETUP=1
         elif [ "$_import_rc" -eq 3 ]; then
             echo ""
             echo -e "  ${C_RED}⚠️${C_RESET} ${C_GRAY}Quick test without SSL (unencrypted HTTP):${C_RESET} ${C_BOLD}eterna -w --insecure${C_RESET}\n"
             exit 0
         elif command -v certbot &>/dev/null; then
-            echo -e "\n  ${C_GRAY}Public node detected (${PUB_IP}). Requesting SSL certificate...${C_RESET}"
+            echo -e "\n  ${C_GRAY}Public node detected (${PUB_IP}).${C_RESET}"
             if bash "$CERT_SCRIPT" issue "$PUB_IP"; then
                 SSL_DIR="$HOME/.config/eterna/ssl"
                 SSL_FLAGS=("-S" "-C" "$SSL_DIR/cert.pem" "-K" "$SSL_DIR/privkey.pem")
                 DOMAIN="$(bash "$CERT_SCRIPT" get-domain 2>/dev/null || echo "localhost")"
                 IS_SSL=true
+                _DID_CERT_SETUP=1
             else
                 _CERT_HANDLED=1
             fi
@@ -201,6 +181,31 @@ if [ -n "$PUB_IP" ] && [ "$IS_SSL" != "true" ]; then
             exit 1
         fi
     fi
+fi
+
+if [ "$_DID_CERT_SETUP" -eq 1 ]; then
+    echo -e "  ${C_GRAY}────────────────────────────────────────${C_RESET}"
+fi
+
+# ── Load or initialize credentials (after SSL setup so passphrase stays readable) ──
+AUTH_SCRIPT=""
+for _a in "$SCRIPT_DIR/../config/auth/auth.sh" "$HOME/.config/eterna/config/auth/auth.sh"; do
+    if [ -f "$_a" ]; then AUTH_SCRIPT="$_a"; break; fi
+done
+
+if [ -n "$AUTH_SCRIPT" ]; then
+    if [ ! -f "$HOME/.config/eterna/auth.env" ]; then
+        bash "$AUTH_SCRIPT" init
+    fi
+    if [ -f "$HOME/.config/eterna/auth.env" ]; then
+        # shellcheck disable=SC1090
+        source "$HOME/.config/eterna/auth.env"
+    fi
+fi
+
+AUTH_FLAGS=()
+if [ -n "$ETERNA_AUTH_USER" ] && [ -n "$ETERNA_AUTH_PASS" ]; then
+    AUTH_FLAGS=("-c" "${ETERNA_AUTH_USER}:${ETERNA_AUTH_PASS}")
 fi
 
 if [ "$IS_SSL" = "true" ]; then
@@ -242,6 +247,8 @@ else
         -I "$UI_DIR/index.html" \
         -t cursorBlink=true \
         -t cursorStyle=block \
+        -t fontSize=13 \
+        -t "fontFamily=Consolas, Cascadia Mono, JetBrains Mono, Liberation Mono, Menlo, monospace" \
         -t "theme=$THEME_DARK" \
         "${AUTH_FLAGS[@]}" \
         "${SSL_FLAGS[@]}" \
@@ -250,7 +257,12 @@ else
     sleep 0.5
 fi
 
-echo -e "  ➜ Local:    ${C_CYAN}$URL${C_RESET}"
+if [ "$IS_SSL" = "true" ] || { [ "$ALLOW_INSECURE" = "true" ] && [ -n "$PUB_IP" ]; }; then
+    echo -e "  ➜ Public:   ${C_CYAN}$URL${C_RESET}"
+else
+    echo -e "  ➜ Local:    ${C_CYAN}$URL${C_RESET}"
+fi
+
 if [ "$IS_SSL" = "true" ]; then
     echo -e "  ${C_GRAY}Security:  ${C_RESET}${C_GREEN}SSL / TLS Enabled${C_RESET}"
 elif [ "$ALLOW_INSECURE" = "true" ] && [ -n "$PUB_IP" ]; then

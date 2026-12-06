@@ -17,7 +17,7 @@ Please report security vulnerabilities or supply-chain anomalies confidentially 
 
 * **Target Acknowledgement:** Within 72 hours (best-effort maintainer review).
 * **Disclosure:** Coordinated disclosure following a patched release. Please include a description, attack vector, affected version, and PoC if available.
-* **In Scope:** ETERNA core scripts, interactive frames, installer (`install.sh`), launcher (`bin/eterna`, `bin/eterna-web`), auth/cert helpers, and maintainer-packaged vendor archive integrity.
+* **In Scope:** ETERNA core scripts, interactive frames, installer (`install.sh`), launcher (`bin/eterna`, `bin/eterna-web`), auth/cert helpers, maintainer-built static `ttyd` (`-DLWS_WITH_HTTP2=OFF`), and maintainer-packaged vendor archive integrity.
 * **Out of Scope:** Vulnerabilities originating inside unmodified third-party upstream binaries (unless distributed stale by ETERNA), `--insecure` HTTP usage, or scenarios requiring compromised local `root` / same-UID access.
 
 ---

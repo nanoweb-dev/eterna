@@ -22,6 +22,15 @@ SSL_DIR="$HOME/.config/eterna/ssl"
 CERT_FILE="$SSL_DIR/cert.pem"
 KEY_FILE="$SSL_DIR/privkey.pem"
 
+for _sp in "$SCRIPT_DIR/../themes/default/spinners.sh" "$HOME/.config/eterna/config/themes/default/spinners.sh"; do
+    if [ -f "$_sp" ]; then
+        # shellcheck source=/dev/null
+        source "$_sp"
+        break
+    fi
+done
+unset _sp
+
 # Check if an IPv4 address belongs to a private / local / loopback subnet
 cert_is_private_ip() {
     local ip="$1"
@@ -291,7 +300,6 @@ cert_issue() {
     fi
 
     local domain="${target_ip//./-}.sslip.io"
-    echo -e "\n  ${C_CYAN}➜${C_RESET} Target domain: ${C_BOLD}${domain}${C_RESET}"
 
     # Check if port 80 is occupied
     if command -v ss &>/dev/null && ss -tlpn 2>/dev/null | grep -qE '[:.]80[[:space:]]'; then
@@ -350,14 +358,23 @@ cert_issue() {
     }
     trap '_cert_cleanup_ufw' RETURN INT TERM HUP
 
-    echo -e "\n  ${C_GRAY}Requesting Let's Encrypt certificate...${C_RESET}"
-    local cert_log
+    local cert_log _cert_rc=0
     cert_log="$(mktemp)"
-    if _sudo certbot certonly --standalone \
-        --non-interactive \
-        --agree-tos \
-        --register-unsafely-without-email \
-        -d "$domain" >"$cert_log" 2>&1; then
+    _run_certbot() {
+        _sudo certbot certonly --standalone \
+            --non-interactive \
+            --agree-tos \
+            --register-unsafely-without-email \
+            -d "$domain" >"$cert_log" 2>&1
+    }
+    if command -v run_with_spinner &>/dev/null; then
+        run_with_spinner "Requesting SSL certificate (${domain})" _run_certbot || _cert_rc=$?
+    else
+        echo -e "\n  ${C_GRAY}Requesting SSL certificate (${domain})...${C_RESET}"
+        _run_certbot || _cert_rc=$?
+    fi
+
+    if [ "$_cert_rc" -eq 0 ]; then
 
         local le_dir="/etc/letsencrypt/live/$domain"
         _cert_install_pair "$le_dir/fullchain.pem" "$le_dir/privkey.pem"
