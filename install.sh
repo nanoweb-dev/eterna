@@ -812,24 +812,25 @@ install_system() {
         pkg_install "${to_install[@]}" >/dev/null 2>&1 || true
     fi
 
-    # Fallback: if host tmux is missing or < 3.4 (e.g. Ubuntu 22.04 tmux 3.2a),
-    # link static tmux v3.8 from the verified vendor_core bundle (fallback URL if absent).
-    local _tmux_ok=0
-    if command -v tmux &>/dev/null; then
-        local _tv _tmaj _tmin
-        _tv=$(tmux -V 2>/dev/null | sed -n 's/^tmux[[:space:]]*\([0-9]*\.[0-9]*\).*/\1/p')
-        _tmaj="${_tv%%.*}"; _tmin="${_tv#*.}"
-        if [ -n "$_tmaj" ] && [ -n "$_tmin" ] && { [ "$_tmaj" -gt 3 ] || { [ "$_tmaj" -eq 3 ] && [ "$_tmin" -ge 4 ]; }; }; then
-            _tmux_ok=1
-        fi
-    fi
-    if [ "$_tmux_ok" -eq 0 ]; then
-        if vendor_find "tmux" >/dev/null 2>&1; then
-            vendor_link_bin "tmux" "tmux" || true
-        else
-            install_url_record "tmux" || true
-        fi
+    # Always prefer the bundled static tmux v3.8 from vendor_core so all distros share
+    # identical layout/behavior; fall back to URL download only if host tmux is missing or < 3.4.
+    if vendor_find "tmux" >/dev/null 2>&1; then
+        vendor_link_bin "tmux" "tmux" || true
         export PATH="$ETERNA_LOCAL_BIN:$PATH"
+    else
+        local _tmux_ok=0
+        if command -v tmux &>/dev/null; then
+            local _tv _tmaj _tmin
+            _tv=$(tmux -V 2>/dev/null | sed -n 's/^tmux[[:space:]]*\([0-9]*\.[0-9]*\).*/\1/p')
+            _tmaj="${_tv%%.*}"; _tmin="${_tv#*.}"
+            if [ -n "$_tmaj" ] && [ -n "$_tmin" ] && { [ "$_tmaj" -gt 3 ] || { [ "$_tmaj" -eq 3 ] && [ "$_tmin" -ge 4 ]; }; }; then
+                _tmux_ok=1
+            fi
+        fi
+        if [ "$_tmux_ok" -eq 0 ]; then
+            install_url_record "tmux" || true
+            export PATH="$ETERNA_LOCAL_BIN:$PATH"
+        fi
     fi
 
     # Soft init check — never install systemd itself

@@ -28,6 +28,8 @@ Complete license texts (and `NOTICE` files where applicable) for vendored binari
 | **lnav** | v0.14.1 | vendor-extra | © 2007 Timothy Stack | [tstack/lnav](https://github.com/tstack/lnav) | BSD-2-Clause | [upstream LICENSE](https://github.com/tstack/lnav/blob/v0.14.1/LICENSE) · `licenses/lnav-LICENSE.txt` |
 | **tmux** *(fallback)* | v3.8 | vendor-core | © Various Authors | [tmux/tmux-builds](https://github.com/tmux/tmux-builds) | ISC (static: libevent BSD-3-Clause, ncurses MIT-X11, utf8proc/musl MIT) | [`LICENSES/tmux-ISC.txt`](LICENSES/tmux-ISC.txt) · `licenses/tmux-LICENSE.txt` · `licenses/tmux-NOTICE.txt` |
 
+> *Note on `ttyd`:* Built statically from unmodified `tsl0922/ttyd` `1.7.7` source with `-DLWS_WITH_HTTP2=OFF` (`libwebsockets 4.3.3`) so TLS endpoints serve clean `HTTP/1.1` + WebSocket without HTTP/2 `401` stream stalls (`ERR_HTTP2_PROTOCOL_ERROR`).
+
 ---
 
 ## Lazy (i-menu frame tools)

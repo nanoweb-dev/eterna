@@ -183,7 +183,7 @@ if [ -n "$PUB_IP" ] && [ "$IS_SSL" != "true" ]; then
     fi
 fi
 
-if [ "$_DID_CERT_SETUP" -eq 1 ]; then
+if [ "$_DID_CERT_SETUP" -eq 1 ] || { [ "$ALLOW_INSECURE" = "true" ] && [ -n "$PUB_IP" ] && [ ! -f "$HOME/.config/eterna/auth.env" ]; }; then
     echo -e "  ${C_GRAY}────────────────────────────────────────${C_RESET}"
 fi
 
@@ -193,9 +193,11 @@ for _a in "$SCRIPT_DIR/../config/auth/auth.sh" "$HOME/.config/eterna/config/auth
     if [ -f "$_a" ]; then AUTH_SCRIPT="$_a"; break; fi
 done
 
+_DID_AUTH_INIT=0
 if [ -n "$AUTH_SCRIPT" ]; then
     if [ ! -f "$HOME/.config/eterna/auth.env" ]; then
         bash "$AUTH_SCRIPT" init
+        _DID_AUTH_INIT=1
     fi
     if [ -f "$HOME/.config/eterna/auth.env" ]; then
         # shellcheck disable=SC1090
@@ -228,6 +230,10 @@ if [ -z "$PUB_IP" ] && [ "$IS_SSL" != "true" ] && [ "$ALLOW_INSECURE" != "true" 
     BIND_FLAGS=("-i" "127.0.0.1")
 fi
 
+if [ "$_DID_AUTH_INIT" -eq 1 ]; then
+    echo ""
+    echo -e "  ${C_GRAY}────────────────────────────────────────${C_RESET}"
+fi
 echo -e "\n  🌐 ETERNA Web Panel\n"
 
 # "Classic Dark" theme (VS Code style)

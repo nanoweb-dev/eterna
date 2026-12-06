@@ -159,7 +159,7 @@ tmux set-option -g set-titles-string "ETERNA_TAB:#{@raw_name}"
 tmux rename-window -t $SESSION:0 "$(_tab_name 01-terminal)"
 tmux set-window-option -t $SESSION:0 @raw_name "terminal"
 
-tmux split-window -b -t $SESSION:0 -h -p 50
+tmux split-window -b -t $SESSION:0 -h -l 50%
 
 # Left: clean bash (pane 0)
 tmux select-pane -t $SESSION:0.0
@@ -182,11 +182,11 @@ tmux set-window-option -t $SESSION:"$(_tab_name 02-main)" @raw_name "main"
 tmux set-environment -g -u -t $SESSION VISUAL
 
 # Split horizontally: top 60% / bottom 40%
-tmux split-window -t $SESSION -v -p 40
+tmux split-window -t $SESSION -v -l 40%
 
 # Top row
 tmux select-pane -t $SESSION -U
-tmux split-window -t $SESSION -h -p 50
+tmux split-window -t $SESSION -h -l 50%
 
 # Top-left: readme
 tmux select-pane -t $SESSION -L
@@ -198,7 +198,7 @@ _launch_frame "$TAB/02-main/02-btop" "$(_pane_title 02-main/02-btop)"
 
 # Bottom row
 tmux select-pane -t $SESSION -D
-tmux split-window -t $SESSION -h -p 50
+tmux split-window -t $SESSION -h -l 50%
 
 # Bottom-left: nnn
 tmux select-pane -t $SESSION -L
@@ -218,9 +218,9 @@ tmux select-pane -t $SESSION -L
 tmux new-window -t $SESSION -n "$(_tab_name 03-diagnostics)"
 tmux set-window-option -t $SESSION:"$(_tab_name 03-diagnostics)" @raw_name "diagnostics"
 
-tmux split-window -t $SESSION -v -p 50
+tmux split-window -t $SESSION -v -l 50%
 tmux select-pane -t $SESSION -U
-tmux split-window -t $SESSION -h -p 50
+tmux split-window -t $SESSION -h -l 50%
 
 # Top-left: doggo
 tmux select-pane -t $SESSION -L
@@ -231,7 +231,7 @@ tmux select-pane -t $SESSION -R
 _launch_frame "$TAB/03-diagnostics/03-httpie" "$(_pane_title 03-diagnostics/03-httpie)"
 
 tmux select-pane -t $SESSION -D
-tmux split-window -t $SESSION -h -p 50
+tmux split-window -t $SESSION -h -l 50%
 
 # Bottom-left: nmap
 tmux select-pane -t $SESSION -L
@@ -248,15 +248,15 @@ tmux select-pane -t $SESSION -U
 tmux new-window -t $SESSION -n "$(_tab_name 04-network)"
 tmux set-window-option -t $SESSION:"$(_tab_name 04-network)" @raw_name "network"
 
-tmux split-window -t $SESSION -v -p 40
+tmux split-window -t $SESSION -v -l 40%
 
 # Top row
 tmux select-pane -t $SESSION -U
-tmux split-window -t $SESSION -h -p 50
+tmux split-window -t $SESSION -h -l 50%
 
 # Bottom row
 tmux select-pane -t $SESSION -D
-tmux split-window -t $SESSION -h -p 50
+tmux split-window -t $SESSION -h -l 50%
 
 # Top-left: gping
 tmux select-pane -t $SESSION -t 0
@@ -281,11 +281,11 @@ tmux select-pane -t $SESSION -t 0
 tmux new-window -t $SESSION -n "$(_tab_name 05-disk)"
 tmux set-window-option -t $SESSION:"$(_tab_name 05-disk)" @raw_name "disk"
 
-tmux split-window -t $SESSION -v -p 40
+tmux split-window -t $SESSION -v -l 40%
 tmux select-pane -t $SESSION -U
-tmux split-window -t $SESSION -h -p 50
+tmux split-window -t $SESSION -h -l 50%
 tmux select-pane -t $SESSION -D
-tmux split-window -t $SESSION -h -p 50
+tmux split-window -t $SESSION -h -l 50%
 
 # Top-left: duf
 tmux select-pane -t $SESSION -t 0
@@ -310,11 +310,11 @@ tmux select-pane -t $SESSION -t 1
 tmux new-window -t $SESSION -n "$(_tab_name 06-services)"
 tmux set-window-option -t $SESSION:"$(_tab_name 06-services)" @raw_name "services"
 
-tmux split-window -t $SESSION -h -p 58
-tmux split-window -t $SESSION -v -p 50
+tmux split-window -t $SESSION -h -l 58%
+tmux split-window -t $SESSION -v -l 50%
 
 tmux select-pane -t $SESSION -t 0
-tmux split-window -t $SESSION -v -p 50
+tmux split-window -t $SESSION -v -l 50%
 
 # Top-left: timers
 tmux select-pane -t $SESSION -t 0
@@ -338,11 +338,11 @@ tmux select-pane -t $SESSION -t 2
 # Tab 07: Logs (2x2 grid)
 tmux new-window -t $SESSION -n "$(_tab_name 07-logs)"
 tmux set-window-option -t $SESSION:"$(_tab_name 07-logs)" @raw_name "logs"
-tmux split-window -t $SESSION -v -p 50
+tmux split-window -t $SESSION -v -l 50%
 tmux select-pane -t $SESSION -U
-tmux split-window -t $SESSION -h -p 50
+tmux split-window -t $SESSION -h -l 50%
 tmux select-pane -t $SESSION -D
-tmux split-window -t $SESSION -h -p 50
+tmux split-window -t $SESSION -h -l 50%
 
 # Top-left: syslog
 tmux select-pane -t $SESSION -t 0
@@ -365,11 +365,11 @@ tmux select-pane -t $SESSION -t 0
 # Tab 08: Security (2x2 grid)
 tmux new-window -t $SESSION -n "$(_tab_name 08-security)"
 tmux set-window-option -t $SESSION:"$(_tab_name 08-security)" @raw_name "security"
-tmux split-window -t $SESSION -v -p 50
+tmux split-window -t $SESSION -v -l 50%
 tmux select-pane -t $SESSION -U
-tmux split-window -t $SESSION -h -p 50
+tmux split-window -t $SESSION -h -l 50%
 tmux select-pane -t $SESSION -D
-tmux split-window -t $SESSION -h -p 50
+tmux split-window -t $SESSION -h -l 50%
 
 # Top-left: ufw
 tmux select-pane -t $SESSION -t 0
@@ -390,11 +390,11 @@ _launch_frame "$TAB/08-security/04-audit" "$(_pane_title 08-security/04-audit)"
 # Tab 09: Routing (2x2 grid)
 tmux new-window -t $SESSION -n "$(_tab_name 09-routing)"
 tmux set-window-option -t $SESSION:"$(_tab_name 09-routing)" @raw_name "routing"
-tmux split-window -t $SESSION -v -p 50
+tmux split-window -t $SESSION -v -l 50%
 tmux select-pane -t $SESSION -U
-tmux split-window -t $SESSION -h -p 50
+tmux split-window -t $SESSION -h -l 50%
 tmux select-pane -t $SESSION -D
-tmux split-window -t $SESSION -h -p 50
+tmux split-window -t $SESSION -h -l 50%
 
 # Top-left: cloudflared
 tmux select-pane -t $SESSION -t 0
@@ -436,7 +436,7 @@ _launch_frame "$TAB/13-docker/01-lazydocker" "$(_pane_title 13-docker/01-lazydoc
 tmux new-window -t $SESSION -n "$(_tab_name 14-manual)"
 tmux set-window-option -t $SESSION:"$(_tab_name 14-manual)" @raw_name "manual"
 
-tmux split-window -t $SESSION -h -p 50
+tmux split-window -t $SESSION -h -l 50%
 
 # Left: frame 1
 tmux select-pane -t $SESSION -L

@@ -382,7 +382,7 @@ cert_issue() {
 
         _cert_cleanup_ufw
         trap - RETURN INT TERM HUP
-        echo -e "  ${C_VIOLET}✔${C_RESET} SSL certificate issued: ${C_CYAN}https://${domain}:9009/${C_RESET}\n"
+        echo -e "  ${C_VIOLET}✔${C_RESET} SSL certificate issued.\n"
         return 0
     else
         _cert_cleanup_ufw
