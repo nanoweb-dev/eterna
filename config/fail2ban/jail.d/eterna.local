@@ -1,0 +1,11 @@
+# ETERNA managed configuration — fail2ban sshd jail (brute-force protection).
+# Installed to /etc/fail2ban/jail.d/eterna.local only when the fail2ban option
+# of the install.sh security menu is chosen (tracked by ETERNA_CONSENT_CONFIGS).
+# Keys not listed here are inherited from the distro's jail.conf [sshd] section
+# (logpath, backend, filter), so this file stays distro-independent.
+[sshd]
+enabled = true
+maxretry = 5
+findtime = 10m
+bantime = 1h
+ignoreip = 127.0.0.1/8 ::1

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 512">
+  <g transform="translate(0, 0)">
+    <circle cx="256" cy="256" r="256" fill="#1e1e1e"/>
+    <path d="M399.77,326.38L399.77,356.08L257.77,356.08L257.77,326.38L399.77,326.38Z" fill="#23d18b" stroke="#23d18b" stroke-width="3" stroke-linejoin="miter"/>
+    <path d="M112.26,155.91L245.74,213.28L245.74,243.29L112.26,300.84L112.26,263.88L207.86,228.00L112.26,192.73L112.26,155.91Z" fill="#23d18b" stroke="#23d18b" stroke-width="3" stroke-linejoin="miter"/>
+  </g>
+  <text x="560" y="340" font-family="'Fira Code', 'JetBrains Mono', 'Menlo', 'Consolas', monospace" font-size="280" font-weight="900" fill="#23d18b" letter-spacing="10">ETERNA</text>
+</svg>

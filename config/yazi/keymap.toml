@@ -1,0 +1,25 @@
+"$schema" = "https://yazi-rs.github.io/schemas/keymap.json"
+
+[manager]
+prepend_keymap = [
+	{ on = [ "<Backspace>" ], run = "leave", desc = "Go back to the parent directory" },
+	{ on = [ "<C-o>" ], run = "open --interactive", desc = "Open selected files interactively" },
+	{ on = [ "O" ], run = "open --interactive", desc = "Open selected files interactively" },
+	{ on = [ "c" ], run = "yank", desc = "Copy selected files" },
+	{ on = [ "x" ], run = "yank --cut", desc = "Cut selected files" },
+	{ on = [ "v" ], run = "paste", desc = "Paste copied files" },
+	{ on = [ "<Delete>" ], run = "remove", desc = "Trash selected files" },
+	{ on = [ "<S-Delete>" ], run = "remove --permanently", desc = "Permanently delete files" },
+	{ on = [ "u" ], run = "plugin restore", desc = "Restore files from trash" },
+	{ on = [ "<F2>" ], run = "rename --cursor=before_ext", desc = "Rename selected file" },
+
+	# Tabs
+	{ on = [ "T" ], run = "close", desc = "Close current tab" },
+
+	# Quick directory jumps (g + ...)
+	{ on = [ "g", "t" ], run = "cd ~/.local/share/Trash/files", desc = "Goto Trash" },
+	{ on = [ "g", "e" ], run = "cd ~/.config/eterna", desc = "Goto ETERNA config" },
+	{ on = [ "g", "l" ], run = "cd /var/log", desc = "Goto /var/log" },
+	{ on = [ "g", "/" ], run = "cd /", desc = "Goto /" },
+	{ on = [ "g", "T" ], run = "cd /tmp", desc = "Goto /tmp" },
+]

@@ -1,0 +1,16 @@
+# Cloudflared Tunnel Configuration
+# Documentation: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/
+
+# tunnel: <TUNNEL_UUID_OR_NAME>
+# credentials-file: ~/.cloudflared/<TUNNEL_UUID>.json
+
+ingress:
+  # Example: forward traffic for a specific hostname to a local port
+  # - hostname: app.yourdomain.com
+  #   service: http://localhost:8080
+
+  # Local Web forward
+  - service: http://localhost:80
+
+  # Catch-all rule (required by Cloudflare)
+  - service: http_status:404

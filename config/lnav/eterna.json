@@ -1,0 +1,20 @@
+{
+  "$schema": "https://lnav.org/schemas/config-v1.schema.json",
+  "ui": {
+    "theme": "solarized-dark",
+    "clock-format": "%Y-%m-%d %H:%M:%S",
+    "views": {
+      "log": {
+        "time-column": "default"
+      }
+    },
+    "keymap-defs": {
+      "default": {
+        "x03": {
+          "command": ":quit",
+          "alt-msg": "Quit viewer"
+        }
+      }
+    }
+  }
+}

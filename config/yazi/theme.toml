@@ -1,0 +1,60 @@
+# Adapted from Catppuccin Mocha (MIT License) — see LICENSES/catppuccin-MIT.txt
+[manager]
+# Current directory title
+cwd = { fg = "#585b70" }
+
+# Hovered entry
+hovered         = { fg = "#cdd6f4", bg = "#45475a", bold = true }
+
+# Operation markers
+marker_copied   = { fg = "#a6e3a1", bg = "#a6e3a1" }
+marker_cut      = { fg = "#f38ba8", bg = "#f38ba8" }
+marker_selected = { fg = "#cba6f7", bg = "#cba6f7" }
+
+# Muted borders
+border_symbol = "│"
+border_style  = { fg = "#585b70" }
+
+[mode]
+normal_main = { fg = "#000000", bg = "#23D18B", bold = true }
+normal_alt  = { fg = "#23D18B", bg = "#313244" }
+select_main = { fg = "#000000", bg = "#f9e2af", bold = true }
+select_alt  = { fg = "#f9e2af", bg = "#313244" }
+unset_main  = { fg = "#000000", bg = "#f38ba8", bold = true }
+unset_alt   = { fg = "#f38ba8", bg = "#313244" }
+
+[status]
+separator_open  = ""
+separator_close = ""
+progress_normal = { fg = "#000000", bg = "#23D18B", bold = true }
+progress_error  = { fg = "#ffffff", bg = "#f38ba8", bold = true }
+
+[filetype]
+rules = [
+	# Directories
+	{ mime = "inode/directory", fg = "#4fb088", bold = true },
+	
+	# Archives
+	{ mime = "application/zip", fg = "#f38ba8" },
+	{ mime = "application/gzip", fg = "#f38ba8" },
+	{ mime = "application/x-tar", fg = "#f38ba8" },
+	{ mime = "application/x-bzip*", fg = "#f38ba8" },
+	{ mime = "application/x-rar", fg = "#f38ba8" },
+	{ mime = "application/x-7z-compressed", fg = "#f38ba8" },
+	
+	# Images
+	{ mime = "image/*", fg = "#a6e3a1" },
+	
+	# Video and audio
+	{ mime = "video/*", fg = "#f9e2af" },
+	{ mime = "audio/*", fg = "#f9e2af" },
+	
+	# Shell scripts
+	{ name = "*.sh", fg = "#a6e3a1", bold = true },
+	
+	# Text files
+	{ mime = "text/*", fg = "#cdd6f4" },
+	
+	# Fallback
+	{ name = "*", fg = "#cdd6f4" }
+]

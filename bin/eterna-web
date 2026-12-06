@@ -1,0 +1,287 @@
+#!/usr/bin/env bash
+
+# Copyright (c) 2026 Mikhail Kriya (nanoweb-dev) <nanoweb.dev@proton.me>
+# SPDX-License-Identifier: LicenseRef-ETERNA
+# See LICENSE file in the project root for full license terms.
+
+# ETERNA Web Panel launcher
+# Single ttyd process on port 9009 serves the UI (-I index.html) and the
+# WebSocket (/ws); ProxyWebSocket in index.html forwards WS to the same port.
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# Prepend ~/.local/bin so ETERNA fallback binaries (e.g. tmux >= 3.4) override older host packages
+[ -d "$HOME/.local/bin" ] && export PATH="$HOME/.local/bin:$PATH"
+
+_UFW_9009_MARKER="$HOME/.config/eterna/.ufw_9009_auto"
+_ufw_sudo() { if [ "${EUID:-$(id -u)}" -eq 0 ]; then "$@"; else sudo -n "$@" 2>/dev/null || sudo "$@"; fi; }
+_ufw_close_9009_if_managed() {
+    if [ -f "$_UFW_9009_MARKER" ] && command -v ufw &>/dev/null; then
+        _ufw_sudo ufw delete allow 9009/tcp >/dev/null 2>&1 || true
+        rm -f "$_UFW_9009_MARKER"
+        echo -e "  ${C_VIOLET}✔${C_RESET} ${C_GRAY}Port 9009/tcp closed in UFW.${C_RESET}"
+    fi
+}
+
+C_GRAY='\033[38;5;244m'
+C_VIOLET='\033[38;5;99m'
+C_CYAN='\033[38;5;117m'
+C_GREEN='\033[32m'
+C_RED='\033[31m'
+C_BOLD='\033[1m'
+C_RESET='\033[0m'
+
+
+# ── Subcommands: status / stop / kill / restart ──────────────────────────────
+if [[ "$1" == "status" ]] || [[ "$1" == "--status" ]] || [[ "$1" == "-s" ]]; then
+    exec "$SCRIPT_DIR/eterna" status
+fi
+
+# stop — graceful: web panel processes only; the console session keeps running
+if [[ "$1" == "stop" ]]; then
+    echo -e "\n  Stopping ETERNA Web Panel..."
+    local_uid=$(id -u)
+    pkill -u "$local_uid" -f "ttyd -p 9009" 2>/dev/null || true
+    pkill -u "$local_uid" -f "ttyd -p 2222" 2>/dev/null || true
+    pkill -u "$local_uid" -f "python3 -m http.server 9009" 2>/dev/null || true
+    fuser -k 9009/tcp 2>/dev/null || true
+    sleep 0.2
+    if pgrep -u "$local_uid" -f "[t]tyd -p 9009" >/dev/null; then
+        pkill -u "$local_uid" -9 -f "ttyd -p 9009" 2>/dev/null || true
+    fi
+
+    _ufw_close_9009_if_managed
+    echo -e "  ${C_VIOLET}✔${C_RESET} ${C_GRAY}Web panel stopped (console session untouched).${C_RESET}\n"
+    exit 0
+fi
+
+# kill — force: the web panel AND the currently open console (tmux session).
+if [[ "$1" == "kill" ]] || [[ "$1" == "-kill" ]] || [[ "$1" == "--kill" ]] || [[ "$1" == "-k" ]]; then
+    echo -e "\n  Killing ETERNA: web panel + console session..."
+    echo -e "  ${C_VIOLET}✔${C_RESET} ${C_GRAY}ETERNA killed: web panel + console session.${C_RESET}\n"
+
+    local_uid=$(id -u)
+    pkill -u "$local_uid" -9 -f "ttyd -p 9009" 2>/dev/null || true
+    pkill -u "$local_uid" -9 -f "ttyd -p 2222" 2>/dev/null || true
+    pkill -u "$local_uid" -9 -f "python3 -m http.server 9009" 2>/dev/null || true
+    fuser -k 9009/tcp 2>/dev/null || true
+
+    for s in $(tmux list-sessions -F '#{session_name}' 2>/dev/null | grep -E '^user_env(_|$)'); do
+        timeout 1 tmux kill-session -t "$s" 2>/dev/null || true
+    done
+    _ufw_close_9009_if_managed
+    if timeout 1 tmux has-session -t user_env 2>/dev/null; then
+        timeout 2 tmux kill-session -t user_env 2>/dev/null || true
+        if timeout 1 tmux has-session -t user_env 2>/dev/null; then
+            timeout 2 tmux kill-server 2>/dev/null || true
+            pkill -u "$local_uid" -9 -x tmux 2>/dev/null || true
+        fi
+    fi
+    rm -f "$HOME/.cache/eterna/eterna_init.lock" 2>/dev/null || true
+    pkill -u "$local_uid" -9 -f "eterna cli" 2>/dev/null || true
+    exit 0
+fi
+
+if [[ "$1" == "restart" ]] || [[ "$1" == "--restart" ]] || [[ "$1" == "-r" ]]; then
+    exec "$SCRIPT_DIR/eterna" restart -w
+fi
+
+ALLOW_INSECURE=false
+for arg in "$@"; do
+    if [[ "$arg" == "--insecure" ]] || [[ "$arg" == "--unsecured" ]] || [[ "$arg" == "--force-http" ]]; then
+        ALLOW_INSECURE=true
+    elif [[ -n "$arg" ]] && [[ "$arg" != "status" ]] && [[ "$arg" != "-s" ]] && [[ "$arg" != "stop" ]] && [[ "$arg" != "kill" ]] && [[ "$arg" != "-k" ]] && [[ "$arg" != "restart" ]] && [[ "$arg" != "-r" ]]; then
+        echo -e "\n  ${C_RED}⚠️ Unknown web option: $arg${C_RESET}"
+        echo -e "  ${C_GRAY}Run ${C_BOLD}eterna --help${C_RESET} ${C_GRAY}for usage.${C_RESET}\n"
+        exit 1
+    fi
+done
+
+UI_DIR="$(dirname "$SCRIPT_DIR")/ui"
+
+if ! command -v ttyd &>/dev/null; then
+    echo -e "\n  ${C_RED}⚠️ ttyd is not installed.${C_RESET} Please run install.sh again.\n"
+    exit 1
+fi
+
+PORT=9009
+
+# ── Load or initialize credentials ───────────────────────────────────────────
+AUTH_SCRIPT=""
+for _a in "$SCRIPT_DIR/../config/auth/auth.sh" "$HOME/.config/eterna/config/auth/auth.sh"; do
+    if [ -f "$_a" ]; then AUTH_SCRIPT="$_a"; break; fi
+done
+
+if [ -n "$AUTH_SCRIPT" ]; then
+    # Auto-initialize DiceWare credentials on first launch
+    if [ ! -f "$HOME/.config/eterna/auth.env" ]; then
+        bash "$AUTH_SCRIPT" init
+    fi
+    # Source credentials
+    if [ -f "$HOME/.config/eterna/auth.env" ]; then
+        # shellcheck disable=SC1090
+        source "$HOME/.config/eterna/auth.env"
+    fi
+fi
+
+AUTH_FLAGS=()
+if [ -n "$ETERNA_AUTH_USER" ] && [ -n "$ETERNA_AUTH_PASS" ]; then
+    AUTH_FLAGS=("-c" "${ETERNA_AUTH_USER}:${ETERNA_AUTH_PASS}")
+fi
+
+# ── Check SSL / HTTPS certificate ───────────────────────────────────────────
+CERT_SCRIPT=""
+for _c in "$SCRIPT_DIR/../config/cert/cert.sh" "$HOME/.config/eterna/config/cert/cert.sh"; do
+    if [ -f "$_c" ]; then CERT_SCRIPT="$_c"; break; fi
+done
+
+SSL_FLAGS=()
+IS_SSL=false
+DOMAIN="localhost"
+
+if [ -n "$CERT_SCRIPT" ]; then
+    if bash "$CERT_SCRIPT" is-valid 2>/dev/null; then
+        SSL_DIR="$HOME/.config/eterna/ssl"
+        SSL_FLAGS=("-S" "-C" "$SSL_DIR/cert.pem" "-K" "$SSL_DIR/privkey.pem")
+        DOMAIN="$(bash "$CERT_SCRIPT" get-domain 2>/dev/null || echo "localhost")"
+        IS_SSL=true
+    fi
+fi
+
+# Check if running on a public VDS/server
+PUB_IP=""
+if [ -n "$CERT_SCRIPT" ]; then
+    PUB_IP="$(bash "$CERT_SCRIPT" detect-ip 2>/dev/null || true)"
+fi
+
+if [ -n "$PUB_IP" ] && [ "$IS_SSL" != "true" ]; then
+    # Public node detected without valid ETERNA SSL certificate:
+    # 1) Offer existing host certificates (e.g. /etc/letsencrypt/live) without touching port 80
+    # 2) Fall back to automatic Let's Encrypt issuance via certbot
+    _CERT_HANDLED=0
+    if [ "$ALLOW_INSECURE" != "true" ]; then
+        _import_rc=0
+        bash "$CERT_SCRIPT" import-host "$PUB_IP" || _import_rc=$?
+        if [ "$_import_rc" -eq 0 ]; then
+            SSL_DIR="$HOME/.config/eterna/ssl"
+            SSL_FLAGS=("-S" "-C" "$SSL_DIR/cert.pem" "-K" "$SSL_DIR/privkey.pem")
+            DOMAIN="$(bash "$CERT_SCRIPT" get-domain 2>/dev/null || echo "localhost")"
+            IS_SSL=true
+        elif [ "$_import_rc" -eq 3 ]; then
+            echo ""
+            echo -e "  ${C_RED}⚠️${C_RESET} ${C_GRAY}Quick test without SSL (unencrypted HTTP):${C_RESET} ${C_BOLD}eterna -w --insecure${C_RESET}\n"
+            exit 0
+        elif command -v certbot &>/dev/null; then
+            echo -e "\n  ${C_GRAY}Public node detected (${PUB_IP}). Requesting SSL certificate...${C_RESET}"
+            if bash "$CERT_SCRIPT" issue "$PUB_IP"; then
+                SSL_DIR="$HOME/.config/eterna/ssl"
+                SSL_FLAGS=("-S" "-C" "$SSL_DIR/cert.pem" "-K" "$SSL_DIR/privkey.pem")
+                DOMAIN="$(bash "$CERT_SCRIPT" get-domain 2>/dev/null || echo "localhost")"
+                IS_SSL=true
+            else
+                _CERT_HANDLED=1
+            fi
+        fi
+    fi
+
+    # Fail-safe security guard: block startup on public IP without SSL
+    if [ "$IS_SSL" != "true" ]; then
+        if [ "$ALLOW_INSECURE" = "true" ]; then
+            echo -e "\n  ${C_RED}⚠️ Insecure mode: Plain HTTP on public node (${PUB_IP})!${C_RESET}"
+            echo -e "  ${C_GRAY}Credentials are unencrypted and browser PWA installation is disabled.${C_RESET}\n"
+        elif [ "$_CERT_HANDLED" -eq 1 ]; then
+            exit 1
+        else
+            echo -e "\n  ${C_RED}⛔ Security Block: Public Node (${PUB_IP})${C_RESET}\n"
+            echo -e "  ${C_GRAY}Unencrypted HTTP on a public node is blocked to protect credentials.${C_RESET}\n"
+            echo -e "  ${C_BOLD}Enable HTTPS:${C_RESET}"
+            echo -e "    ${C_CYAN}eterna cert issue${C_RESET}                          ${C_GRAY}(auto Let's Encrypt via port 80)${C_RESET}"
+            echo -e "    ${C_CYAN}eterna cert use <fullchain> <privkey>${C_RESET}      ${C_GRAY}(reuse existing site certificate)${C_RESET}\n"
+            echo -e "  ${C_RED}⚠️${C_RESET} ${C_GRAY}Quick test without SSL (unencrypted HTTP):${C_RESET} ${C_BOLD}eterna -w --insecure${C_RESET}\n"
+            exit 1
+        fi
+    fi
+fi
+
+if [ "$IS_SSL" = "true" ]; then
+    URL="https://${DOMAIN}:${PORT}/"
+elif [ -n "$PUB_IP" ] && [ "$ALLOW_INSECURE" = "true" ]; then
+    URL="http://${PUB_IP}:${PORT}/"
+else
+    URL="http://localhost:${PORT}/"
+fi
+
+# Bind 127.0.0.1 by default on native hosts when plain HTTP is used (protects
+# VPC/LAN hosts without TLS). Skip under WSL2 where Windows localhost relay
+# relies on wildcard binding to reach port 9009 reliably.
+BIND_FLAGS=()
+IS_WSL=false
+if [ -n "${WSL_INTEROP:-}" ] || [ -f /proc/sys/fs/binfmt_misc/WSLInterop ] || grep -qi microsoft /proc/version 2>/dev/null; then
+    IS_WSL=true
+fi
+if [ -z "$PUB_IP" ] && [ "$IS_SSL" != "true" ] && [ "$ALLOW_INSECURE" != "true" ] && [ "$IS_WSL" != "true" ]; then
+    BIND_FLAGS=("-i" "127.0.0.1")
+fi
+
+echo -e "\n  🌐 ETERNA Web Panel\n"
+
+# "Classic Dark" theme (VS Code style)
+THEME_DARK='{"background": "#1e1e1e", "foreground": "#d4d4d4", "cursor": "#ffffff", "black": "#000000", "red": "#cd3131", "green": "#0dbc79", "yellow": "#e5e510", "blue": "#2472c8", "magenta": "#bc3fbc", "cyan": "#11a8cd", "white": "#e5e5e5", "brightBlack": "#666666", "brightRed": "#f14c4c", "brightGreen": "#23d18b", "brightYellow": "#f5f543", "brightBlue": "#3b8eea", "brightMagenta": "#d670d6", "brightCyan": "#29b8db", "brightWhite": "#e5e5e5"}'
+
+# Skip startup when the panel is already running
+if pgrep -f "ttyd -p $PORT" >/dev/null; then
+    echo -e "  ${C_GRAY}(Server is already running)${C_RESET}"
+else
+    # Stop leftover web processes before a clean start (the console session
+    # is kept on purpose — `eterna cli` reuses it by design)
+    "$SCRIPT_DIR/eterna-web" stop >/dev/null 2>&1
+    
+    # Single process: ttyd serves the UI and the WebSocket on one port, which
+    # eliminates ERR_CONNECTION_REFUSED under WSL2 (everything runs on 9009).
+    setsid -f ttyd -p $PORT "${BIND_FLAGS[@]}" -a -W \
+        -I "$UI_DIR/index.html" \
+        -t cursorBlink=true \
+        -t cursorStyle=block \
+        -t "theme=$THEME_DARK" \
+        "${AUTH_FLAGS[@]}" \
+        "${SSL_FLAGS[@]}" \
+        env ETERNA_WEB=1 "$SCRIPT_DIR/eterna" cli >/dev/null 2>&1
+
+    sleep 0.5
+fi
+
+echo -e "  ➜ Local:    ${C_CYAN}$URL${C_RESET}"
+if [ "$IS_SSL" = "true" ]; then
+    echo -e "  ${C_GRAY}Security:  ${C_RESET}${C_GREEN}SSL / TLS Enabled${C_RESET}"
+elif [ "$ALLOW_INSECURE" = "true" ] && [ -n "$PUB_IP" ]; then
+    echo -e "  ${C_GRAY}Security:  ${C_RESET}${C_RED}Insecure HTTP (Public IP)${C_RESET}"
+elif [ "$ALLOW_INSECURE" = "true" ]; then
+    echo -e "  ${C_GRAY}Security:  ${C_RESET}${C_RED}Insecure HTTP (All Interfaces / LAN)${C_RESET}"
+elif [ "$IS_WSL" = "true" ]; then
+    echo -e "  ${C_GRAY}Security:  ${C_RESET}${C_GRAY}HTTP (Localhost mode / PWA ready)${C_RESET}"
+else
+    echo -e "  ${C_GRAY}Security:  ${C_RESET}${C_GRAY}HTTP (Loopback 127.0.0.1 / PWA ready)${C_RESET}"
+fi
+
+# Auto-open 9009/tcp in UFW only when it was closed before launch (marker tracks ownership)
+if { [ "$IS_SSL" = "true" ] || [ "$ALLOW_INSECURE" = "true" ]; } && command -v ufw &>/dev/null; then
+    if _ufw_sudo ufw status 2>/dev/null | grep -q "^Status: active"; then
+        if ! _ufw_sudo ufw status 2>/dev/null | grep -qE "^9009(/tcp)?[[:space:]]+ALLOW"; then
+            if _ufw_sudo ufw allow 9009/tcp >/dev/null 2>&1; then
+                mkdir -p "$HOME/.config/eterna"
+                touch "$_UFW_9009_MARKER"
+                echo -e "  ${C_GRAY}Firewall:  ${C_RESET}${C_GREEN}Port 9009/tcp opened in UFW${C_RESET} ${C_GRAY}(closes on web stop)${C_RESET}"
+            fi
+        elif [ -f "$_UFW_9009_MARKER" ]; then
+            echo -e "  ${C_GRAY}Firewall:  ${C_RESET}${C_GREEN}Port 9009/tcp open in UFW${C_RESET} ${C_GRAY}(closes on web stop)${C_RESET}"
+        else
+            echo -e "  ${C_GRAY}Firewall:  ${C_RESET}${C_GRAY}Port 9009/tcp open in UFW (user rule)${C_RESET}"
+        fi
+    fi
+fi
+
+echo ""
+echo -e "  ${C_GRAY}Password:  ${C_RESET}${C_BOLD}eterna pw${C_RESET}"
+echo -e "  ${C_GRAY}Stop:      ${C_RESET}${C_BOLD}eterna web stop${C_RESET}"
+echo -e "  ${C_GRAY}Help:      ${C_RESET}${C_BOLD}eterna -h${C_RESET}\n"
+exit 0

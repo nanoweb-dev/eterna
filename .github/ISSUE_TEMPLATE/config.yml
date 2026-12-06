@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability Report
+    url: https://github.com/nanoweb-dev/eterna/blob/master/SECURITY.md
+    about: Please do NOT open public issues for security vulnerabilities. Report privately to nanoweb.dev@proton.me.
+  - name: Commercial Licensing & Partnerships
+    url: https://github.com/nanoweb-dev/eterna/blob/master/LICENSE.md
+    about: For hosting/VDS, hardware bundling, MSP, or commercial training inquiries, contact nanoweb.dev@proton.me.

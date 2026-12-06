@@ -1,0 +1,17 @@
+# User credentials and secrets (CRITICAL)
+auth.env
+/cert/
+/user/
+
+# Runtime cache and locks
+.cache/
+*.log
+*.so
+
+# Internal dev and release artifacts
+.local/
+.releases/
+
+# Runtime GeoIP databases (downloaded on demand)
+config/trippy/*.mmdb
+config/trippy/*.mmdb.gz*

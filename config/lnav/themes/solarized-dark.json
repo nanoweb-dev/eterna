@@ -1,0 +1,808 @@
+{
+  "$schema": "https://lnav.org/schemas/config-v1.schema.json",
+  "ui": {
+    "theme-defs": {
+      "solarized-dark": {
+        "vars": {
+          "base0": "#839496",
+          "base00": "#657b83",
+          "base01": "#586e75",
+          "base02": "#073642",
+          "base03": "#002b36",
+          "base1": "#93a1a1",
+          "base2": "#eee8d5",
+          "base3": "#fdf6e3",
+          "black": "#002b36",
+          "blue": "#268bd2",
+          "cyan": "#2aa198",
+          "green": "#859900",
+          "magenta": "#d33682",
+          "orange": "#cb4b16",
+          "red": "#dc322f",
+          "semantic_highlight_color": "semantic()",
+          "violet": "#6c71c4",
+          "yellow": "#b58900"
+        },
+        "icons": {
+          "hidden": {},
+          "ok": {},
+          "info": {},
+          "warning": {},
+          "error": {},
+          "log-level-trace": {},
+          "log-level-debug": {},
+          "log-level-info": {},
+          "log-level-stats": {},
+          "log-level-notice": {},
+          "log-level-warning": {},
+          "log-level-error": {},
+          "log-level-critical": {},
+          "log-level-fatal": {},
+          "play": {},
+          "edit": {}
+        },
+        "styles": {
+          "identifier": {
+            "color": "semantic()",
+            "background-color": "$base03",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "text": {
+            "color": "$base0",
+            "background-color": "$base03",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "selected-text": {
+            "color": "",
+            "background-color": "$cyan",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "fuzzy-match": {
+            "color": "$orange",
+            "background-color": "",
+            "underline": true,
+            "bold": true,
+            "italic": false,
+            "strike": false
+          },
+          "alt-text": {
+            "color": "",
+            "background-color": "$base02",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "error": {
+            "color": "$red",
+            "background-color": "",
+            "underline": false,
+            "bold": true,
+            "italic": false,
+            "strike": false
+          },
+          "ok": {
+            "color": "$green",
+            "background-color": "",
+            "underline": false,
+            "bold": true,
+            "italic": false,
+            "strike": false
+          },
+          "info": {
+            "color": "$magenta",
+            "background-color": "",
+            "underline": false,
+            "bold": true,
+            "italic": false,
+            "strike": false
+          },
+          "warning": {
+            "color": "$yellow",
+            "background-color": "",
+            "underline": false,
+            "bold": true,
+            "italic": false,
+            "strike": false
+          },
+          "hidden": {
+            "color": "$yellow",
+            "background-color": "",
+            "underline": false,
+            "bold": true,
+            "italic": false,
+            "strike": false
+          },
+          "cursor-line": {
+            "color": "$cyan",
+            "background-color": "$base02",
+            "underline": false,
+            "bold": true,
+            "italic": false,
+            "strike": false
+          },
+          "disabled-cursor-line": {
+            "color": "$cyan",
+            "background-color": "#5f005f",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "adjusted-time": {
+            "color": "$magenta",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "skewed-time": {
+            "color": "$yellow",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "file-offset": {
+            "color": "#888",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "offset-time": {
+            "color": "$cyan",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "time-column": {
+            "color": "",
+            "background-color": "$base02",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "invalid-msg": {
+            "color": "$yellow",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "popup": {
+            "color": "$base00",
+            "background-color": "#00212b",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "popup-border": {
+            "color": "#2aa198",
+            "background-color": "#00212b",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "focused": {
+            "color": "$base03",
+            "background-color": "$base01",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "disabled-focused": {
+            "color": "$base0",
+            "background-color": "$base02",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "scrollbar": {
+            "color": "$base03",
+            "background-color": "$base0",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "h1": {
+            "color": "$magenta",
+            "background-color": "",
+            "underline": false,
+            "bold": true,
+            "italic": false,
+            "strike": false
+          },
+          "h2": {
+            "color": "$magenta",
+            "background-color": "",
+            "underline": true,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "h3": {
+            "color": "$magenta",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "h4": {
+            "color": "",
+            "background-color": "",
+            "underline": true,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "h5": {
+            "color": "",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": true,
+            "strike": false
+          },
+          "h6": {
+            "color": "",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": true,
+            "strike": false
+          },
+          "hr": {
+            "color": "#444",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "hyperlink": {
+            "color": "",
+            "background-color": "",
+            "underline": true,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "list-glyph": {
+            "color": "$yellow",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "breadcrumb": {
+            "color": "#99a",
+            "background-color": "",
+            "underline": false,
+            "bold": true,
+            "italic": false,
+            "strike": false
+          },
+          "table-border": {
+            "color": "#444",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "table-header": {
+            "color": "",
+            "background-color": "",
+            "underline": false,
+            "bold": true,
+            "italic": false,
+            "strike": false
+          },
+          "quote-border": {
+            "color": "#666",
+            "background-color": "#444",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "quoted-text": {
+            "color": "",
+            "background-color": "#444",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "footnote-border": {
+            "color": "$blue",
+            "background-color": "#444",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "footnote-text": {
+            "color": "#eee",
+            "background-color": "#444",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "snippet-border": {
+            "color": "$cyan",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "indent-guide": {
+            "color": "#444",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          }
+        },
+        "syntax-styles": {
+          "inline-code": {
+            "color": "$red",
+            "background-color": "#121212",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "quoted-code": {
+            "color": "#eee",
+            "background-color": "#121212",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "code-border": {
+            "color": "#444",
+            "background-color": "#121212",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "object-key": {
+            "color": "semantic()",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "keyword": {
+            "color": "$yellow",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "string": {
+            "color": "$cyan",
+            "background-color": "",
+            "underline": false,
+            "bold": true,
+            "italic": false,
+            "strike": false
+          },
+          "comment": {
+            "color": "$base01",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "doc-directive": {
+            "color": "$cyan",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "variable": {
+            "color": "$blue",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "symbol": {
+            "color": "$blue",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "null": {
+            "color": "#888",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "ascii-control": {
+            "color": "$green",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "non-ascii": {
+            "color": "$yellow",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "number": {
+            "color": "",
+            "background-color": "",
+            "underline": false,
+            "bold": true,
+            "italic": false,
+            "strike": false
+          },
+          "type": {
+            "color": "$blue",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "function": {
+            "color": "$cyan",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "separators-references-accessors": {
+            "color": "$red",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "re-special": {
+            "color": "$cyan",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "re-repeat": {
+            "color": "$yellow",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "diff-delete": {
+            "color": "$red",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "diff-add": {
+            "color": "$green",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "diff-section": {
+            "color": "$magenta",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "spectrogram-low": {
+            "color": "$black",
+            "background-color": "$green",
+            "underline": false,
+            "bold": true,
+            "italic": false,
+            "strike": false
+          },
+          "spectrogram-medium": {
+            "color": "$black",
+            "background-color": "$yellow",
+            "underline": false,
+            "bold": true,
+            "italic": false,
+            "strike": false
+          },
+          "spectrogram-high": {
+            "color": "$black",
+            "background-color": "$red",
+            "underline": false,
+            "bold": true,
+            "italic": false,
+            "strike": false
+          },
+          "file": {
+            "color": "$blue",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          }
+        },
+        "status-styles": {
+          "text": {
+            "color": "$base2",
+            "background-color": "$base01",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "warn": {
+            "color": "$yellow",
+            "background-color": "$base01",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "alert": {
+            "color": "$red",
+            "background-color": "$base01",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "active": {
+            "color": "$green",
+            "background-color": "$base01",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "inactive-alert": {
+            "color": "$red",
+            "background-color": "$base02",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "inactive": {
+            "color": "$base1",
+            "background-color": "$base02",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "title-hotkey": {
+            "color": "$black",
+            "background-color": "#5394ec",
+            "underline": true,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "title": {
+            "color": "$base02",
+            "background-color": "$blue",
+            "underline": false,
+            "bold": true,
+            "italic": false,
+            "strike": false
+          },
+          "disabled-title": {
+            "color": "$base01",
+            "background-color": "$base03",
+            "underline": false,
+            "bold": true,
+            "italic": false,
+            "strike": false
+          },
+          "subtitle": {
+            "color": "$base00",
+            "background-color": "$cyan",
+            "underline": false,
+            "bold": true,
+            "italic": false,
+            "strike": false
+          },
+          "info": {
+            "color": "$base1",
+            "background-color": "$base02",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "hotkey": {
+            "color": "#fff",
+            "background-color": "",
+            "underline": true,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "suggestion": {
+            "color": "$base02",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          }
+        },
+        "log-level-styles": {
+          "trace": {
+            "color": "",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "debug5": {
+            "color": "",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "debug4": {
+            "color": "",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "debug3": {
+            "color": "",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "debug2": {
+            "color": "",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "debug": {
+            "color": "",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "info": {
+            "color": "",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "stats": {
+            "color": "",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "notice": {
+            "color": "",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "warning": {
+            "color": "$yellow",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "error": {
+            "color": "$red",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "critical": {
+            "color": "$red",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "fatal": {
+            "color": "$red",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          },
+          "invalid": {
+            "color": "",
+            "background-color": "",
+            "underline": false,
+            "bold": false,
+            "italic": false,
+            "strike": false
+          }
+        },
+        "highlights": {}
+      }
+    }
+  }
+}

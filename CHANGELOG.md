@@ -1,0 +1,49 @@
+# Changelog
+
+All notable changes to the ETERNA project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Calendar Versioning (CalVer)](https://calver.org/) (`vYY.MM.PATCH`).
+
+## [v26.12.0] - 2026-12-02
+
+### Added
+- Multi-client concurrent sessions allowing simultaneous Web and CLI usage without detachment.
+- Automated Let's Encrypt SSL certificate issuance via sslip.io (`eterna cert`).
+- Offline DiceWare authentication generator for Web Panel access (`eterna pw`).
+- Per-group RAM/CPU resource summary and hardware specs view in procs.
+- Release-pinned installer and early experimental update channel (`eterna update --dev`).
+- Interactive Debian/Ubuntu node setup and hardening wizard.
+- CVE and vulnerability scanning suite (`trivy`, `nuclei`, `ffuf`, `rkhunter`) with OS patch checks.
+
+### Security
+- Public IP guard blocking unencrypted HTTP traffic on external interfaces.
+- Hardened tmux boundaries against terminal escape-sequence injection.
+- Sandboxed image previewing via chafa mitigating parser DoS risks.
+- Strict per-archive SHA-256 entry matching in installer rejecting incomplete checksum manifests.
+- `install.sh.sha256` verification during `eterna update` and restricted permissions for kubeconfig, Xray configs, and runtime logs.
+- Port 80 occupancy check and explicit `[y/N]` consent to temporarily open/auto-close UFW `80/tcp` during Let's Encrypt validation.
+- Automatic UFW `9009/tcp` port open on `eterna -w` and cleanup on `eterna web stop` (preserving pre-existing user rules).
+
+### Changed
+- Synchronous process termination and cleanup for `stop` and `kill` commands.
+- Uninstaller protection against execution inside active console sessions.
+- Updated core vendor runtime and bundled frame tools to latest upstream releases (`v26.12.0`).
+
+### Fixed
+- Installer pre-flight safeguard preventing accidental overwrites of existing installations.
+- Installer download retry and `dpkg` lock wait safeguards preventing transient setup failures.
+- Frame supervisor guard preventing Ctrl+D and accidental pane exits.
+- Root execution without `sudo` across installer, uninstaller, lazy loader, and SSL helper on minimal Debian.
+- Clean directory replacement, rate-limit-free release lookup, and active-session guard during `eterna update`.
+
+## [v26.10.1] - 2026-10-01
+
+### Added
+- Tmux-based TUI console launcher (`eterna`) and web panel interface (`eterna -w`).
+- Precompiled vendor binary runtime with SHA256 checksum verification.
+- On-demand lazy tool installer (`eterna_install_tool`) with offline bundle extraction.
+- System diagnostics, service management, and automated log analysis frames.
+- Automated installer with trap-based temporary cleanup (`TMP_DIR`) leaving zero residual files.
+- Two-tier uninstaller (`--soft` / `--hard`) with Safety Blacklist protection.
+- CLI subcommands: `eterna update`, `eterna reset`, `eterna kill`, and `eterna locale`.

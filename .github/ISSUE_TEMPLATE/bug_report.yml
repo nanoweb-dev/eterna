@@ -1,0 +1,71 @@
+name: Bug Report
+description: Report a bug or compatibility issue in ETERNA
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: Clear and concise description of the issue.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: Commands, tab/pane, or UI actions that trigger the issue.
+      placeholder: |
+        1. Run `eterna` or `eterna web`
+        2. Open tab ...
+        3. Observe error ...
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: ETERNA Version
+      description: Output of `eterna --version` (if installed)
+      placeholder: "v26.12.0"
+    validations:
+      required: false
+
+  - type: textarea
+    id: os
+    attributes:
+      label: OS & Node Specs
+      description: "Run: `grep -E '^(PRETTY_NAME|ID)=' /etc/os-release; uname -m; echo CPU:$(nproc); free -h | awk '/Mem:/{print \"RAM:\"$2}'; tmux -V 2>/dev/null`"
+      placeholder: |
+        PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+        x86_64 | CPU: 1 | RAM: 967Mi | tmux 3.8
+    validations:
+      required: true
+
+  - type: dropdown
+    id: entrypoint
+    attributes:
+      label: Entry Point
+      options:
+        - CLI (SSH / local terminal)
+        - Web Panel (HTTPS / PWA)
+        - Installer / Uninstaller
+    validations:
+      required: true
+
+  - type: input
+    id: client
+    attributes:
+      label: Client (Terminal Emulator or Browser)
+      placeholder: "Windows Terminal / Ghostty / Chrome 130"
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output / Error Logs
+      render: shell
+    validations:
+      required: false

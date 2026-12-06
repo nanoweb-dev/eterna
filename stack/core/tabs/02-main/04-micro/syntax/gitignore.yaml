@@ -1,0 +1,15 @@
+filetype: gitignore
+
+detect:
+    filename: "(\\.gitignore|\\.gitattributes|\\.dockerignore|\\.npmignore|\\.eslintignore)$"
+
+rules:
+    - comment:
+        start: "#"
+        end: "$"
+        rules:
+            - todo: "(TODO|XXX|FIXME):?"
+
+    - symbol.operator: "^!"
+    - special: "(\\*|\\?|\\[|\\])"
+    - type: "(^/|/$|/)"

@@ -1,0 +1,1009 @@
+#!/bin/bash
+
+# Copyright (c) 2026 Mikhail Kriya (nanoweb-dev) <nanoweb.dev@proton.me>
+# SPDX-License-Identifier: LicenseRef-ETERNA
+# See LICENSE file in the project root for full license terms.
+
+# ETERNA console entry point — parses the CLI subcommand, runs the first-launch
+# wizard when needed, resolves locale/stack, then creates or reuses the tmux
+# session and attaches the client.
+#
+# The web panel (ttyd) invokes this script as: eterna cli [tab]
+
+ETERNA_VERSION="v26.12.0"
+SESSION="user_env"
+
+# Prepend ~/.local/bin so ETERNA fallback binaries (e.g. tmux >= 3.4) override older host packages
+[ -d "$HOME/.local/bin" ] && export PATH="$HOME/.local/bin:$PATH"
+
+# UI palette used by all user-facing output
+C_GRAY='\033[38;5;244m'
+C_VIOLET='\033[38;5;99m'
+C_CYAN='\033[38;5;117m'
+C_NEON_GREEN='\033[38;2;35;209;139m'
+C_GREEN='\033[32m'
+C_YELLOW='\033[33m'
+C_RED='\033[31m'
+C_BOLD='\033[1m'
+C_RESET='\033[0m'
+
+# Resolve symlinks to get the real BASE_DIR early (needed by _load_settings)
+SOURCE="${BASH_SOURCE[0]}"
+while [ -h "$SOURCE" ]; do
+  DIR="$( cd -P "$( dirname "$SOURCE" )" >/dev/null 2>&1 && pwd )"
+  SOURCE="$(readlink "$SOURCE")"
+  [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+SCRIPT_DIR="$( cd -P "$( dirname "$SOURCE" )" >/dev/null 2>&1 && pwd )"
+BASE_DIR="$(dirname "$SCRIPT_DIR")"
+
+SETTINGS_FILE="$BASE_DIR/config/settings.sh"
+
+# Load user settings (STACK, LOCALE, THEME)
+_load_settings() {
+  [ -f "$SETTINGS_FILE" ] && source "$SETTINGS_FILE"
+  STACK="${STACK:-core}"
+  LOCALE="${LOCALE:-en}"
+  THEME="${THEME:-default}"
+}
+
+# Patch a KEY=value line inside settings.sh in-place
+_settings_set() {
+  local key="$1" val="$2"
+  local f
+  for f in "$SETTINGS_FILE" "$PWD/config/settings.sh"; do
+    [ -f "$f" ] && sed -i "s|^${key}=.*|${key}=\"${val}\"|" "$f"
+  done
+}
+
+
+# The first argument doubles as the subcommand.
+# Normalize multi-word commands and aliases early:
+# - "cli stop" -> hidden alias for "stop" (disconnects active CLI console sessions)
+# - "web stop" / "stop web" -> stops web panel only
+# - "cli" (without stop) -> empty subcommand (falls through to console launcher)
+if [ "$1" = "cli" ] && [ "$2" = "stop" ]; then
+    CLIENT_LANG="stop"
+    shift
+elif [ "$1" = "stop" ] && [ "$2" = "web" ]; then
+    CLIENT_LANG="web-stop"
+elif [ "$1" = "cli" ]; then
+    CLIENT_LANG=""
+elif [ -z "$1" ]; then
+    CLIENT_LANG=""
+else
+    CLIENT_LANG="$1"
+fi
+
+# ── Subcommand dispatch ──────────────────────────────────────────────────────
+# Every branch below prints its output and exits; execution only reaches the
+# session bootstrap at the bottom when no branch matched.
+# ── Help (single source for -h/--help and unknown commands) ──────────────────
+# Stack/theme names are intentionally NOT listed here: a new stack only needs
+# `eterna stack` (bare) to show up — no help text to forget updating.
+_print_help() {
+    # Two-column layout: pad the PLAIN command to a fixed width, wrap it in
+    # color afterwards — escape sequences are zero-width, so every description
+    # lands on the same column no matter how long the command is.
+    # Only the parenthetical part of a description is gray; the main text
+    # stays in the default color.
+    local w=26
+    _help_row() {
+        if [[ "$2" == *"("* ]]; then
+            printf "    %b%-*s%b %s%b%s%b\n" "$C_BOLD" "$w" "$1" "$C_RESET" \
+                "${2%%(*}" "$C_GRAY" "(${2#*(}" "$C_RESET"
+        else
+            printf "    %b%-*s%b %s\n" "$C_BOLD" "$w" "$1" "$C_RESET" "$2"
+        fi
+    }
+    echo -e "\n  Usage: eterna [COMMAND]\n"
+    echo -e "  ${C_GRAY}Console mode:${C_RESET}"
+    _help_row "(no args), cli"            "Start CLI session"
+    _help_row "stop"                      "Disconnect CLI session"
+    echo -e "  ${C_GRAY}Web panel:${C_RESET}"
+    _help_row "-w, web"                   "Start web panel"
+    _help_row "web stop"                  "Stop web panel"
+    _help_row "-w --insecure"             "Start without SSL (testing)"
+    echo -e "  ${C_GRAY}Status & Security:${C_RESET}"
+    _help_row "-s, status"                "Show system status"
+    _help_row "pw"                        "Show Web Auth credentials"
+    _help_row "pw reset"                  "Generate new passphrase"
+    _help_row "cert status"                "Show SSL / domain status"
+    _help_row "cert issue"                 "Issue Let's Encrypt certificate"
+    _help_row "cert use <cert> <key>"      "Import existing SSL certificate"
+    echo -e "  ${C_GRAY}System:${C_RESET}"
+    _help_row "-r, restart"               "Reload workspace"
+    _help_row "-k, kill"                  "Kill all sessions (CLI + web)"
+    _help_row "update"                    "Update to latest release"
+    _help_row "update --dev"              "Install early experimental build"
+    _help_row "locale"                    "Show active language"
+    _help_row "locale <lang>"             "Switch language"
+    echo -e "  ${C_GRAY}Other:${C_RESET}"
+    _help_row "-v, --version"             "Show version"
+    _help_row "-h, --help"                "Show this help"
+    _help_row "-u, --uninstall"           "Uninstall"
+    echo ""
+}
+
+if [ "$CLIENT_LANG" = "-h" ] || [ "$CLIENT_LANG" = "--help" ]; then
+    _print_help
+    exit 0
+fi
+
+if [ "$CLIENT_LANG" = "-v" ] || [ "$CLIENT_LANG" = "--version" ]; then
+    echo -e "\n  ETERNA version ${ETERNA_VERSION}"
+    echo -e "  ${C_GRAY}Copyright (c) 2026 Mikhail Kriya — ETERNA Source-Available License${C_RESET}\n"
+    exit 0
+fi
+
+if [ "$CLIENT_LANG" = "update" ] || [ "$CLIENT_LANG" = "--update" ] || \
+   [ "$CLIENT_LANG" = "upgrade" ] || [ "$CLIENT_LANG" = "--upgrade" ]; then
+    ETERNA_REPO_URL="https://github.com/nanoweb-dev/eterna"
+    CHANGELOG_URL="https://github.com/nanoweb-dev/eterna/blob/master/CHANGELOG.md"
+    RAW_INSTALL_MASTER="https://raw.githubusercontent.com/nanoweb-dev/eterna/master/install.sh"
+    API_RELEASE_URL="https://api.github.com/repos/nanoweb-dev/eterna/releases/latest"
+
+    _UPDATE_DEV=0
+    case "${2:-}" in
+        "") ;;
+        --dev|-dev|dev) _UPDATE_DEV=1 ;;
+        *)
+            echo -e "\n  ${C_RED}⚠️ Unknown update option: $2. Use: eterna update [--dev]${C_RESET}\n" >&2
+            exit 1
+            ;;
+    esac
+
+    if [ "$_UPDATE_DEV" -eq 1 ]; then
+        echo -e "\n  ${C_GRAY}🔄 Fetching early experimental build...${C_RESET}"
+        echo -e "     ${C_GRAY}In-place update: user data (notes, auth, certs, settings) is preserved.${C_RESET}"
+        echo -e "\n  ⚠️ ${C_BOLD}Experimental channel:${C_RESET} ${C_GRAY}early updates ahead of the next stable release.${C_RESET}\n"
+
+        read -r -p "  Install experimental update now? [y/N]: " REPLY
+        echo ""
+        if [[ "$REPLY" =~ ^[Yy]$ ]]; then
+            echo -e "  ${C_VIOLET}✔${C_RESET} ${C_GRAY}Updating ETERNA to experimental build...${C_RESET}\n"
+            if [ -d "$BASE_DIR/.git" ]; then
+                git -C "$BASE_DIR" pull --ff-only 2>/dev/null || true
+                if [ -f "$BASE_DIR/install.sh" ]; then
+                    bash "$BASE_DIR/install.sh" --update --dev
+                fi
+            else
+                _TMP_INSTALL="$(mktemp "${TMPDIR:-/tmp}/eterna_install.XXXXXX.sh")"
+                if curl -fsSL --connect-timeout 10 --max-time 60 "$RAW_INSTALL_MASTER" -o "$_TMP_INSTALL" 2>/dev/null; then
+                    bash "$_TMP_INSTALL" --update --dev
+                    rm -f "$_TMP_INSTALL"
+                else
+                    rm -f "$_TMP_INSTALL"
+                    echo -e "  ${C_RED}❌ Failed to download installer.${C_RESET}\n"
+                    exit 1
+                fi
+            fi
+        else
+            echo -e "  ${C_GRAY}Update cancelled.${C_RESET}\n"
+        fi
+        exit 0
+    fi
+
+    echo -e "\n  ${C_GRAY}🔄 Checking for updates...${C_RESET}"
+    echo -e "     ${C_GRAY}In-place update: user data (notes, auth, certs, settings) is preserved.${C_RESET}"
+
+    # Query latest published release tag (API first, redirect fallback to avoid API rate limits)
+    REMOTE_VERSION=""
+    if command -v curl &>/dev/null; then
+        REMOTE_VERSION="$(timeout 5 curl -fsSL "$API_RELEASE_URL" 2>/dev/null | grep '"tag_name":' | head -n 1 | sed -E 's/.*"tag_name":\s*"([^"]+)".*/\1/' || true)"
+        if [ -z "$REMOTE_VERSION" ]; then
+            _REL_EFF="$(timeout 5 curl -fsSLI -o /dev/null -w '%{url_effective}' "${ETERNA_REPO_URL}/releases/latest" 2>/dev/null || true)"
+            case "$_REL_EFF" in
+                */releases/tag/v*) REMOTE_VERSION="${_REL_EFF##*/}" ;;
+            esac
+        fi
+    fi
+
+    if [ -z "$REMOTE_VERSION" ]; then
+        if command -v curl &>/dev/null && timeout 5 curl -fsSI "$ETERNA_REPO_URL" >/dev/null 2>&1; then
+            echo -e "\n  ${C_GRAY}ℹ No stable release published yet.${C_RESET}"
+            echo -e "  ${C_GRAY}ℹ Early experimental builds: eterna update --dev${C_RESET}\n"
+            exit 0
+        fi
+        echo -e "\n  ${C_RED}⚠️ Could not check for updates (offline or network error).${C_RESET}\n"
+        exit 1
+    fi
+
+    # GUARD: Ensure remote version is strictly newer via sort -V (prevent downgrade / false updates)
+    _NEWEST_VER=$(printf '%s\n%s\n' "$ETERNA_VERSION" "$REMOTE_VERSION" | sort -V | tail -n 1)
+    if [ "$REMOTE_VERSION" = "$ETERNA_VERSION" ] || [ "$_NEWEST_VER" != "$REMOTE_VERSION" ]; then
+        echo -e "\n  ${C_NEON_GREEN}✔${C_RESET} ${C_BOLD}ETERNA is up to date${C_RESET} ${C_GRAY}(${ETERNA_VERSION})${C_RESET}"
+        echo -e "  ${C_GRAY}ℹ Early experimental builds: eterna update --dev${C_RESET}\n"
+        exit 0
+    fi
+
+    echo -e "\n  ${C_NEON_GREEN}✔${C_RESET} ${C_BOLD}New update available:${C_RESET} ${C_CYAN}${REMOTE_VERSION}${C_RESET} ${C_GRAY}(installed: ${ETERNA_VERSION})${C_RESET}"
+    echo -e "  ${C_GRAY}Changelog:${C_RESET} ${CHANGELOG_URL}\n"
+
+    read -r -p "  Install update now? [y/N]: " REPLY
+    echo ""
+    if [[ "$REPLY" =~ ^[Yy]$ ]]; then
+        echo -e "  ${C_VIOLET}✔${C_RESET} ${C_GRAY}Updating ETERNA to ${REMOTE_VERSION}...${C_RESET}\n"
+        _REL_INSTALL_URL="https://github.com/nanoweb-dev/eterna/releases/download/${REMOTE_VERSION}/install.sh"
+        _RAW_INSTALL_TAG="https://raw.githubusercontent.com/nanoweb-dev/eterna/${REMOTE_VERSION}/install.sh"
+        _RAW_SHA_URL="https://github.com/nanoweb-dev/eterna/releases/download/${REMOTE_VERSION}/install.sh.sha256"
+        _TMP_INSTALL="$(mktemp "${TMPDIR:-/tmp}/eterna_install.XXXXXX.sh")"
+        _TMP_SHA="$(mktemp "${TMPDIR:-/tmp}/eterna_install.XXXXXX.sha256")"
+        if curl -fsSL --connect-timeout 10 --max-time 60 "$_REL_INSTALL_URL" -o "$_TMP_INSTALL" 2>/dev/null \
+            || curl -fsSL --connect-timeout 10 --max-time 60 "$_RAW_INSTALL_TAG" -o "$_TMP_INSTALL" 2>/dev/null; then
+            if ! curl -fsSL --connect-timeout 10 --max-time 30 "$_RAW_SHA_URL" -o "$_TMP_SHA" 2>/dev/null || [ ! -s "$_TMP_SHA" ]; then
+                rm -f "$_TMP_INSTALL" "$_TMP_SHA"
+                echo -e "  ${C_RED}❌ Failed to fetch install.sh.sha256 for ${REMOTE_VERSION}. Update aborted.${C_RESET}\n" >&2
+                exit 1
+            fi
+            _EXP_SHA=$(awk '{print $1; exit}' "$_TMP_SHA")
+            _GOT_SHA=$(sha256sum "$_TMP_INSTALL" | awk '{print $1}')
+            if [ -z "$_EXP_SHA" ] || [ -z "$_GOT_SHA" ] || [ "$_EXP_SHA" != "$_GOT_SHA" ]; then
+                rm -f "$_TMP_INSTALL" "$_TMP_SHA"
+                echo -e "  ${C_RED}❌ Checksum mismatch for install.sh (${REMOTE_VERSION}). Update aborted.${C_RESET}\n" >&2
+                exit 1
+            fi
+            rm -f "$_TMP_SHA"
+            bash "$_TMP_INSTALL" --update --ref="$REMOTE_VERSION"
+            rm -f "$_TMP_INSTALL"
+        else
+            rm -f "$_TMP_INSTALL" "$_TMP_SHA"
+            echo -e "  ${C_RED}❌ Failed to download installer for ${REMOTE_VERSION}.${C_RESET}\n"
+            exit 1
+        fi
+    else
+        echo -e "  ${C_GRAY}Update cancelled.${C_RESET}\n"
+    fi
+    exit 0
+fi
+
+if [ "$CLIENT_LANG" = "status" ] || [ "$CLIENT_LANG" = "--status" ] || [ "$CLIENT_LANG" = "-s" ]; then
+    echo ""
+    echo -e "  ${C_BOLD}🌌 ETERNA Status${C_RESET}"
+    echo ""
+
+    # Check active connections first
+    _total_clients=0
+    _web_clients=0
+    _cli_clients=0
+    while read -r _c_pid _s_name; do
+        [[ -z "$_s_name" ]] && continue
+        if [[ "$_s_name" =~ ^user_env(_|$) ]]; then
+            ((_total_clients++))
+            _cur_pid="$_c_pid"
+            _is_web=0
+            while [ -n "$_cur_pid" ] && [ "$_cur_pid" -gt 1 ]; do
+                _comm=$(ps -o comm= -p "$_cur_pid" 2>/dev/null || true)
+                if [[ "$_comm" == *"ttyd"* ]]; then
+                    _is_web=1
+                    break
+                fi
+                _cur_pid=$(ps -o ppid= -p "$_cur_pid" 2>/dev/null | tr -d ' ')
+            done
+
+            if [ "$_is_web" -eq 1 ]; then
+                ((_web_clients++))
+            else
+                ((_cli_clients++))
+            fi
+        fi
+    done < <(timeout 1 tmux list-clients -F '#{client_pid} #{session_name}' 2>/dev/null || true)
+
+    # 1. Base CLI Session
+    if tmux has-session -t "$SESSION" 2>/dev/null; then
+        _wins=$(tmux list-windows -t "$SESSION" 2>/dev/null | wc -l)
+        _wins=${_wins:-0}
+        if [ "$_cli_clients" -gt 0 ]; then
+            echo -e "    ${C_GRAY}CLI:${C_RESET}           ${C_GREEN}Connected${C_RESET} ${C_GRAY}(session: ${SESSION}, ${_wins} tabs)${C_RESET}"
+        else
+            echo -e "    ${C_GRAY}CLI:${C_RESET}           ${C_CYAN}Detached${C_RESET} ${C_GRAY}(session in background, ${_wins} tabs)${C_RESET}"
+        fi
+    else
+        echo -e "    ${C_GRAY}CLI:${C_RESET}           ${C_GRAY}Stopped (run 'eterna' to start)${C_RESET}"
+    fi
+
+    # 2. Web Panel (ttyd)
+    if pgrep -f "ttyd -p 9009" &>/dev/null; then
+        echo -e "    ${C_GRAY}Web Panel:${C_RESET}     ${C_GREEN}Running${C_RESET}"
+    else
+        echo -e "    ${C_GRAY}Web Panel:${C_RESET}     ${C_GRAY}Stopped (run 'eterna web' to start)${C_RESET}"
+    fi
+
+    # 3. Web Authentication
+    AUTH_SCRIPT=""
+    for _a in "$SCRIPT_DIR/../config/auth/auth.sh" "$HOME/.config/eterna/config/auth/auth.sh"; do
+        if [ -f "$_a" ]; then AUTH_SCRIPT="$_a"; break; fi
+    done
+    if [ -n "$AUTH_SCRIPT" ]; then
+        _auth_user=$(bash "$AUTH_SCRIPT" get-user 2>/dev/null || true)
+        _auth_pass=$(bash "$AUTH_SCRIPT" get-pass 2>/dev/null || true)
+        if [ -n "$_auth_user" ] && [ -n "$_auth_pass" ]; then
+            echo -e "    ${C_GRAY}Web Auth:${C_RESET}      ${C_GREEN}Configured${C_RESET} ${C_GRAY}(user: ${_auth_user}) · show password: 'eterna pw'${C_RESET}"
+        else
+            echo -e "    ${C_GRAY}Web Auth:${C_RESET}      ${C_RED}Not configured${C_RESET} ${C_GRAY}(run 'eterna pw reset')${C_RESET}"
+        fi
+    fi
+
+    # 4. Active Connections Summary
+    if [ "$_total_clients" -eq 0 ]; then
+        echo -e "    ${C_GRAY}Clients:${C_RESET}       ${C_GRAY}0 active sessions${C_RESET}"
+    elif [ "$_total_clients" -eq 1 ]; then
+        if [ "$_web_clients" -eq 1 ]; then
+            echo -e "    ${C_GRAY}Clients:${C_RESET}       ${C_BOLD}1 active session${C_RESET} ${C_GRAY}(web)${C_RESET}"
+        else
+            echo -e "    ${C_GRAY}Clients:${C_RESET}       ${C_BOLD}1 active session${C_RESET} ${C_GRAY}(cli)${C_RESET}"
+        fi
+    else
+        echo -e "    ${C_GRAY}Clients:${C_RESET}       ${C_BOLD}${_total_clients} active sessions${C_RESET} ${C_GRAY}(web: ${_web_clients}, cli: ${_cli_clients})${C_RESET}"
+    fi
+
+    echo ""
+    echo -e "  ${C_GRAY}Quick commands:${C_RESET}"
+    echo -e "    ${C_BOLD}eterna web${C_RESET}       ${C_GRAY}Start web panel${C_RESET}"
+    echo -e "    ${C_BOLD}eterna web stop${C_RESET}  ${C_GRAY}Stop web panel${C_RESET}"
+    echo -e "    ${C_BOLD}eterna pw${C_RESET}        ${C_GRAY}Show web password${C_RESET}"
+    echo -e "    ${C_BOLD}eterna pw reset${C_RESET}  ${C_GRAY}Generate new passphrase${C_RESET}"
+    echo -e "    ${C_BOLD}eterna restart${C_RESET}   ${C_GRAY}Reload workspace tabs${C_RESET}"
+    echo ""
+    exit 0
+fi
+
+if [ "$CLIENT_LANG" = "auth" ] || [ "$CLIENT_LANG" = "pw" ] || [ "$CLIENT_LANG" = "pass" ] || \
+   [ "$CLIENT_LANG" = "passwd" ] || [ "$CLIENT_LANG" = "password" ] || [ "$CLIENT_LANG" = "passreset" ]; then
+    AUTH_SCRIPT=""
+    for _a in "$SCRIPT_DIR/../config/auth/auth.sh" "$HOME/.config/eterna/config/auth/auth.sh"; do
+        if [ -f "$_a" ]; then AUTH_SCRIPT="$_a"; break; fi
+    done
+    if [ -z "$AUTH_SCRIPT" ]; then
+        echo -e "\n  ${C_RED}⚠️ auth.sh not found.${C_RESET}\n" >&2
+        exit 1
+    fi
+    if [ "$CLIENT_LANG" = "pw" ] || [ "$CLIENT_LANG" = "pass" ] || [ "$CLIENT_LANG" = "password" ]; then
+        if [ "$2" = "reset" ]; then
+            exec bash "$AUTH_SCRIPT" reset
+        fi
+        exec bash "$AUTH_SCRIPT" show
+    fi
+    if [ "$CLIENT_LANG" = "passreset" ]; then
+        exec bash "$AUTH_SCRIPT" reset
+    fi
+    case "$2" in
+        reset)  exec bash "$AUTH_SCRIPT" reset ;;
+        pw|show|pass|password) exec bash "$AUTH_SCRIPT" show ;;
+        status) exec bash "$AUTH_SCRIPT" status ;;
+        "")
+            if [ "$CLIENT_LANG" = "passwd" ]; then
+                exec bash "$AUTH_SCRIPT" reset
+            else
+                exec bash "$AUTH_SCRIPT" status
+            fi
+            ;;
+        *)      echo -e "\n  ${C_RED}⚠️ Unknown auth command: $2. Use: eterna auth [status|reset|pw]${C_RESET}\n" >&2
+                exit 1 ;;
+    esac
+fi
+
+if [ "$CLIENT_LANG" = "cert" ] || [ "$CLIENT_LANG" = "ssl" ]; then
+    CERT_SCRIPT=""
+    for _c in "$SCRIPT_DIR/../config/cert/cert.sh" "$HOME/.config/eterna/config/cert/cert.sh"; do
+        if [ -f "$_c" ]; then CERT_SCRIPT="$_c"; break; fi
+    done
+    if [ -z "$CERT_SCRIPT" ]; then
+        echo -e "\n  ${C_RED}⚠️ cert.sh not found.${C_RESET}\n" >&2
+        exit 1
+    fi
+    case "$2" in
+        issue)  exec bash "$CERT_SCRIPT" issue "$3" ;;
+        use)    exec bash "$CERT_SCRIPT" use "$3" "$4" ;;
+        status) exec bash "$CERT_SCRIPT" status ;;
+        "")     exec bash "$CERT_SCRIPT" status ;;
+        *)      echo -e "\n  ${C_RED}⚠️ Unknown cert command: $2. Use: eterna cert [status|issue|use]${C_RESET}\n" >&2
+                exit 1 ;;
+    esac
+fi
+
+if [ "$CLIENT_LANG" = "-u" ] || [ "$CLIENT_LANG" = "--uninstall" ] || [ "$CLIENT_LANG" = "--unistall" ] || \
+   [ "$CLIENT_LANG" = "--soft-uninstall" ] || [ "$CLIENT_LANG" = "--hard-uninstall" ] || \
+   [[ "$CLIENT_LANG" == -u=* ]] || [[ "$CLIENT_LANG" == --uninstall=* ]]; then
+    # Delegate to the unified uninstaller (single source of truth).
+    # Candidates are checked in order; SCRIPT_DIR/BASE_DIR are symlink-resolved,
+    # so this works both from the repo (bin/eterna) and from an installed copy
+    # (/usr/local/bin/eterna -> ~/.config/eterna/bin/eterna).
+    UNINSTALLER=""
+    for _c in "$HOME/.config/eterna/uninstall.sh" "$BASE_DIR/uninstall.sh" "$SCRIPT_DIR/../uninstall.sh"; do
+        if [ -f "$_c" ]; then UNINSTALLER="$_c"; break; fi
+    done
+    if [ -n "$UNINSTALLER" ]; then
+        # --uninstall / -u       → interactive menu: [1] Soft  [2] Hard  [0] Cancel
+        # -u soft / --soft-uninstall → soft only
+        # -u hard / --hard-uninstall → hard only
+        case "$CLIENT_LANG" in
+            --soft-uninstall|-u=soft|--uninstall=soft) shift; exec bash "$UNINSTALLER" --soft "$@" ;;
+            --hard-uninstall|-u=hard|--uninstall=hard) shift; exec bash "$UNINSTALLER" --hard "$@" ;;
+            -u|--uninstall|--unistall)
+                case "${2:-}" in
+                    "")    exec bash "$UNINSTALLER" ;;
+                    soft)  shift 2; exec bash "$UNINSTALLER" --soft "$@" ;;
+                    hard)  shift 2; exec bash "$UNINSTALLER" --hard "$@" ;;
+                    *)     echo -e "\n  ${C_RED}⚠️ Unknown uninstall mode: $2. Use: eterna -u [soft|hard]${C_RESET}\n" >&2
+                           exit 1 ;;
+                esac ;;
+            *)             exec bash "$UNINSTALLER" "$@" ;;
+        esac
+    fi
+    # uninstall.sh missing (legacy install) — never guess soft/hard silently
+    echo -e "\n  ${C_RED}⚠️ uninstall.sh not found.${C_RESET}"
+    echo -e "  ${C_GRAY}The uninstaller ships with ETERNA. Run it from the ETERNA repo:${C_RESET}"
+    echo -e "  ${C_BOLD}bash uninstall.sh${C_RESET} ${C_GRAY}(menu: 1) Soft  2) Hard  0) Cancel)${C_RESET}"
+    echo -e "  ${C_GRAY}or re-run the installer: ${C_BOLD}bash install.sh${C_RESET}${C_GRAY} to restore program files.${C_RESET}\n"
+    exit 1
+fi
+
+if [ "$CLIENT_LANG" = "-w" ] || [ "$CLIENT_LANG" = "--web" ] || [ "$CLIENT_LANG" = "web" ] || [ "$CLIENT_LANG" = "start" ]; then
+    # Forward remaining options to eterna-web (status / stop / kill / restart / --insecure)
+    shift
+    exec "$SCRIPT_DIR/eterna-web" "$@"
+fi
+
+if [ "$CLIENT_LANG" = "reconnect" ] || [ "$CLIENT_LANG" = "--reconnect" ]; then
+    echo -e "\n  ${C_VIOLET}ℹ${C_RESET} ${C_GRAY}Reconnect is handled inside the web session via ${C_BOLD}Ctrl+X${C_RESET}${C_GRAY}.${C_RESET}"
+    echo -e "  ${C_GRAY}To attach CLI console:  ${C_BOLD}eterna${C_RESET}"
+    echo -e "  ${C_GRAY}To restart workspace:   ${C_BOLD}eterna restart${C_RESET}\n"
+    exit 0
+fi
+
+if [ "$CLIENT_LANG" = "web-stop" ]; then
+    exec "$SCRIPT_DIR/eterna-web" stop
+fi
+
+# Gracefully detach all active CLI console sessions (preserves web panel and background base session)
+_stop_cli_sessions() {
+    echo -e "\n  Stopping ETERNA CLI console session(s)..."
+    local detached=0
+    local c_pid c_name s_name
+
+    while read -r c_pid c_name s_name; do
+        [[ -z "$s_name" ]] && continue
+        if [[ "$s_name" =~ ^user_env(_|$) ]]; then
+            # Walk process ancestry to determine if client was launched by ttyd (web) or a terminal (CLI)
+            local cur_pid="$c_pid"
+            local is_web=0
+            while [ -n "$cur_pid" ] && [ "$cur_pid" -gt 1 ]; do
+                local comm
+                comm=$(ps -o comm= -p "$cur_pid" 2>/dev/null || true)
+                if [[ "$comm" == *"ttyd"* ]]; then
+                    is_web=1
+                    break
+                fi
+                cur_pid=$(ps -o ppid= -p "$cur_pid" 2>/dev/null | tr -d ' ')
+            done
+
+            if [ "$is_web" -eq 0 ]; then
+                tmux detach-client -t "$c_name" 2>/dev/null || true
+                ((detached++))
+            fi
+        fi
+    done < <(timeout 1 tmux list-clients -F '#{client_pid} #{client_name} #{session_name}' 2>/dev/null || true)
+
+    # Clean up any lingering unattached satellite sessions
+    for s in $(tmux list-sessions -F '#{session_name} #{session_attached}' 2>/dev/null | awk '$1 ~ /^user_env_/ && $2 == 0 {print $1}'); do
+        timeout 1 tmux kill-session -t "$s" 2>/dev/null || true
+    done
+
+    if [ "$detached" -gt 0 ]; then
+        echo -e "  ${C_VIOLET}✔${C_RESET} ${C_GRAY}CLI console session(s) detached (${detached}).${C_RESET}\n"
+    else
+        echo -e "  ${C_GRAY}No active CLI console sessions found.${C_RESET}\n"
+    fi
+    exit 0
+}
+
+# stop — detach active CLI console sessions (or forward to eterna-web if "stop web")
+if [ "$CLIENT_LANG" = "stop" ] || [ "$CLIENT_LANG" = "--stop" ]; then
+    if [ "$2" = "web" ]; then
+        exec "$SCRIPT_DIR/eterna-web" stop
+    fi
+    _stop_cli_sessions
+fi
+
+# kill — force-kill everything (web panel + console session); `web kill` and
+# `-w kill` are kept as aliases through the forwarding branch above
+if [ "$CLIENT_LANG" = "kill" ] || [ "$CLIENT_LANG" = "--kill" ] || [ "$CLIENT_LANG" = "-k" ]; then
+    exec "$SCRIPT_DIR/eterna-web" kill
+fi
+
+if [ "$CLIENT_LANG" = "reset" ] || [ "$CLIENT_LANG" = "--reset" ] || \
+   [ "$CLIENT_LANG" = "restart" ] || [ "$CLIENT_LANG" = "--restart" ] || \
+   [ "$CLIENT_LANG" = "-r" ]; then
+
+    # Dev-sync: if run from workspace root, sync stack/, config/, bin/ and ui/
+    # to ~/.config/eterna/ (ttyd serves ui/ from there — without this the web
+    # panel keeps running a stale index.html).
+    if [ -d "stack" ] && [ -d "bin" ] && [ -f "bin/eterna-web" ] && [ -f "stack/core/setup.sh" ]; then
+        rm -rf "$HOME/.config/eterna/stack" 2>/dev/null || true
+        cp -r stack "$HOME/.config/eterna/" 2>/dev/null || true
+        find "$HOME/.config/eterna/stack" -name "*.sh" -exec chmod +x {} \; 2>/dev/null || true
+        SAVED_SETTINGS=""
+        [ -f "$HOME/.config/eterna/config/settings.sh" ] && SAVED_SETTINGS="$(cat "$HOME/.config/eterna/config/settings.sh")"
+        cp -r config "$HOME/.config/eterna/" 2>/dev/null || true
+        find "$HOME/.config/eterna/config" -name "*.sh" -exec chmod +x {} \; 2>/dev/null || true
+        [ -n "$SAVED_SETTINGS" ] && printf "%s\n" "$SAVED_SETTINGS" > "$HOME/.config/eterna/config/settings.sh"
+        rm -rf "$HOME/.config/eterna/config/theme" 2>/dev/null || true
+        rm -rf "$HOME/.config/eterna/themes" 2>/dev/null || true
+        rm -rf "$HOME/.config/eterna/ui" 2>/dev/null || true
+        cp -r ui "$HOME/.config/eterna/" 2>/dev/null || true
+        cp bin/eterna bin/eterna-web "$HOME/.config/eterna/bin/" 2>/dev/null || true
+        [ -f uninstall.sh ] && cp uninstall.sh "$HOME/.config/eterna/uninstall.sh" 2>/dev/null || true
+        [ -f LICENSE.md ] && cp LICENSE.md "$HOME/.config/eterna/LICENSE.md" 2>/dev/null || true
+        [ -f THIRD_PARTY_LICENSES.md ] && cp THIRD_PARTY_LICENSES.md "$HOME/.config/eterna/THIRD_PARTY_LICENSES.md" 2>/dev/null || true
+        [ -f CHANGELOG.md ] && cp CHANGELOG.md "$HOME/.config/eterna/CHANGELOG.md" 2>/dev/null || true
+        echo -e "\n  ${C_GRAY}Dev:${C_RESET} Synced stack/, config/, bin/, ui/ and uninstall.sh to ~/.config/eterna/"
+    fi
+
+    # Stop web panel before killing session to avoid race condition
+    pkill -u "$(id -u)" -f "ttyd -p 9009" 2>/dev/null || true
+
+    # Kill session cleanly; if tmux is hung/deadlocked, force-kill server and processes
+    for s in $(tmux list-sessions -F '#{session_name}' 2>/dev/null | grep -E '^user_env(_|$)'); do
+        timeout 1 tmux kill-session -t "$s" 2>/dev/null || true
+    done
+    if timeout 1 tmux has-session -t "$SESSION" 2>/dev/null; then
+        timeout 2 tmux kill-session -t "$SESSION" 2>/dev/null || true
+        if timeout 1 tmux has-session -t "$SESSION" 2>/dev/null; then
+            timeout 2 tmux kill-server 2>/dev/null || true
+            pkill -u "$(id -u)" -9 -x tmux 2>/dev/null || true
+        fi
+    fi
+
+    # Clear stale init lock and kill hanging CLI wrappers
+    rm -f "$HOME/.cache/eterna/eterna_init.lock" 2>/dev/null || true
+    pkill -u "$(id -u)" -9 -f "eterna cli" 2>/dev/null || true
+
+    echo -e "\n  ${C_VIOLET}✔${C_RESET} ${C_GRAY}Session reset.${C_RESET}"
+    echo -e "  ${C_GRAY}Start console:${C_RESET}   ${C_BOLD}eterna${C_RESET}"
+    echo -e "  ${C_GRAY}Start web panel:${C_RESET} ${C_BOLD}eterna -w${C_RESET}\n"
+    exit 0
+fi
+
+if [ "$CLIENT_LANG" = "stack" ]; then
+    _load_settings
+    STACKS_DIR="$BASE_DIR/stack"
+    STACK_NAME="$2"
+    AVAILABLE_STACKS=$(ls -1 "$STACKS_DIR" | grep -v '^\.' | paste -sd '|' - | sed 's/|/ | /g')
+
+    if [ -z "$STACK_NAME" ]; then
+        echo -e "\n  ${C_GRAY}Active stack:${C_RESET} ${C_BOLD}$STACK${C_RESET}"
+        echo -e "  ${C_GRAY}Available:${C_RESET} $AVAILABLE_STACKS\n"
+        exit 0
+    fi
+
+    if [ ! -d "$STACKS_DIR/$STACK_NAME" ]; then
+        echo -e "\n  ${C_GRAY}Unknown stack:${C_RESET} ${C_BOLD}$STACK_NAME${C_RESET}"
+        echo -e "  ${C_GRAY}Available:${C_RESET} $AVAILABLE_STACKS\n"
+        exit 1
+    fi
+
+    _settings_set "STACK" "$STACK_NAME"
+    echo -e "\n  ${C_VIOLET}✔${C_RESET} Stack switched to ${C_BOLD}$STACK_NAME${C_RESET}"
+    echo -e "  ${C_GRAY}Restart ETERNA to apply: ${C_RESET}${C_BOLD}eterna${C_RESET}\n"
+    exit 0
+fi
+
+if [ "$CLIENT_LANG" = "locale" ]; then
+    _load_settings
+    LOCALE_NAME="$2"
+    LOCALES_DIR="$BASE_DIR/stack/${STACK:-core}/locales"
+    AVAILABLE_LOCALES=$(ls -1 "$LOCALES_DIR"/*.conf 2>/dev/null | sed 's#.*/##; s#\.conf$##' | paste -sd '|' - | sed 's/|/ | /g')
+    AVAILABLE_LOCALES="${AVAILABLE_LOCALES:-en | ru}"
+
+    if [ -z "$LOCALE_NAME" ]; then
+        echo -e "\n  ${C_GRAY}Active:${C_RESET}    ${C_BOLD}$LOCALE${C_RESET}"
+        echo -e "  ${C_GRAY}Available:${C_RESET} $AVAILABLE_LOCALES\n"
+        echo -e "  ${C_GRAY}Switch language:${C_RESET} ${C_BOLD}eterna locale <lang>${C_RESET}\n"
+        exit 0
+    fi
+
+    if [ ! -f "$LOCALES_DIR/$LOCALE_NAME.conf" ]; then
+        echo -e "\n  ${C_RED}⚠️ Unsupported locale: $LOCALE_NAME.${C_RESET}"
+        echo -e "  ${C_GRAY}Available:${C_RESET} $AVAILABLE_LOCALES\n"
+        exit 1
+    fi
+
+    _settings_set "LOCALE" "$LOCALE_NAME"
+    echo -e "\n  ${C_VIOLET}✔${C_RESET} Locale switched to ${C_BOLD}$LOCALE_NAME${C_RESET}"
+    exec "$SCRIPT_DIR/eterna" restart
+fi
+
+if [ "$CLIENT_LANG" = "theme" ]; then
+    _load_settings
+    THEME_NAME="$2"
+    THEMES_DIR="$BASE_DIR/config/themes"
+    AVAILABLE_THEMES=$(ls -1 "$THEMES_DIR" 2>/dev/null | grep -v '^\.' | paste -sd '|' - | sed 's/|/ | /g')
+
+    if [ -z "$THEME_NAME" ]; then
+        echo -e "\n  ${C_GRAY}Active theme:${C_RESET} ${C_BOLD}$THEME${C_RESET}"
+        echo -e "  ${C_GRAY}Available:${C_RESET} $AVAILABLE_THEMES\n"
+        exit 0
+    fi
+
+    if [ ! -f "$THEMES_DIR/$THEME_NAME/theme.sh" ]; then
+        echo -e "\n  ${C_GRAY}Unknown theme:${C_RESET} ${C_BOLD}$THEME_NAME${C_RESET}"
+        echo -e "  ${C_GRAY}Available:${C_RESET} $AVAILABLE_THEMES\n"
+        exit 1
+    fi
+
+    _settings_set "THEME" "$THEME_NAME"
+    echo -e "\n  ${C_VIOLET}✔${C_RESET} Theme switched to ${C_BOLD}$THEME_NAME${C_RESET}"
+    echo -e "  ${C_GRAY}Restart ETERNA to apply: ${C_RESET}${C_BOLD}eterna restart${C_RESET}\n"
+    exit 0
+fi
+
+if [[ -n "$CLIENT_LANG" ]]; then
+    echo -e "\n  ${C_GRAY}Unknown command:${C_RESET} ${C_BOLD}$CLIENT_LANG${C_RESET}"
+    _print_help
+    exit 1
+fi
+
+
+
+# ── First-launch setup wizard ────────────────────────────────────────────────
+if [ ! -f "$SETTINGS_FILE" ]; then
+    clear
+    echo -e "\n  ${C_VIOLET}✔${C_RESET} ${C_BOLD}Welcome to ETERNA!${C_RESET}"
+    echo -e "  ${C_GRAY}Please complete the initial setup.${C_RESET}"
+    echo -e "  ${C_GRAY}────────────────────────────────────────${C_RESET}\n"
+
+    mkdir -p "$BASE_DIR/config"
+
+    # Language selection
+    echo -e "  ${C_GRAY}Select language:${C_RESET}"
+    echo -e "    ${C_BOLD}[1]${C_RESET} English"
+    echo -e "    ${C_BOLD}[2]${C_RESET} Русский"
+    echo ""
+    read -p "  Select option [1-2]: " lang_choice
+    echo -e "\033[1A\033[K  Select option [1-2]: ${C_NEON_GREEN}${C_BOLD}${lang_choice}${C_RESET}"
+    if [ "$lang_choice" = "2" ]; then _WIZARD_LOCALE="ru"; else _WIZARD_LOCALE="en"; fi
+
+    echo -e "\n  ${C_GRAY}────────────────────────────────────────${C_RESET}\n"
+
+    # Stack selection — only the "core" stack exists so far; future stacks are
+    # picked later via `eterna stack [name]` (the wizard stays stack-free and
+    # never goes stale when a new stack appears).
+
+    # Write settings.sh
+    cat > "$SETTINGS_FILE" <<EOF
+#!/bin/bash
+# ETERNA User Settings
+
+STACK="core"
+LOCALE="$_WIZARD_LOCALE"
+THEME="default"
+EOF
+
+    echo ""
+    echo -e "  ${C_GRAY}────────────────────────────────────────${C_RESET}"
+    echo -e "\n  ${C_VIOLET}✔${C_RESET} ${C_BOLD}Setup complete!${C_RESET}\n"
+    echo -e "  ${C_GRAY}To exit ETERNA, press:${C_RESET} ${C_BOLD}Ctrl + X${C_RESET}"
+    echo -e "  ${C_GRAY}For more commands run:${C_RESET} ${C_BOLD}eterna --help${C_RESET}\n"
+    echo -ne "  ${C_GRAY}Press Enter to launch...${C_RESET}"
+    read -n 1 -s -r
+    echo ""
+fi
+
+# Apply the settings written by the wizard above (STACK, LOCALE, THEME)
+_load_settings
+ACTIVE_STACK="$STACK"
+STACK_DIR="$BASE_DIR/stack/$ACTIVE_STACK"
+
+# Language Resolution Logic
+# 1. Language override passed via $2 to 'cli' command (from ttyd)
+# 2. LOCALE from settings.sh
+# 3. Default to "en"
+if [ "$1" = "cli" ]; then
+    # Legacy clients sent "cli <lang> <tab>"; current clients send only
+    # "cli <tab>" — the language always comes from settings (eterna locale).
+    if [ "$2" = "ru" ] || [ "$2" = "en" ]; then
+        export CLIENT_LANG="$2"
+        [ -n "$3" ] && export CLIENT_TAB="$3"
+    else
+        export CLIENT_LANG=""
+        [ -n "$2" ] && export CLIENT_TAB="$2"
+    fi
+else
+    export CLIENT_LANG=""
+fi
+
+if [ -z "$CLIENT_LANG" ]; then
+    export CLIENT_LANG="$LOCALE"
+fi
+
+# Ensure valid language
+if [ "$CLIENT_LANG" != "ru" ] && [ "$CLIENT_LANG" != "en" ]; then
+    export CLIENT_LANG="en"
+fi
+
+export LANG_DIR="$CLIENT_LANG"
+
+# Load translations for the active stack
+if [ -f "$STACK_DIR/locales/$CLIENT_LANG.conf" ]; then
+    source "$STACK_DIR/locales/$CLIENT_LANG.conf"
+else
+    echo -e "\n  ${C_RED}⚠️ Locale file not found: $STACK_DIR/locales/$CLIENT_LANG.conf${C_RESET}\n"
+    # Fallback to English if file is missing
+    if [ -f "$STACK_DIR/locales/en.conf" ]; then
+        source "$STACK_DIR/locales/en.conf"
+    fi
+fi
+
+# Enforce minimum runtime versions before starting or attaching tmux
+_check_runtime_deps() {
+    if [ "${BASH_VERSINFO[0]:-0}" -lt 4 ] || { [ "${BASH_VERSINFO[0]:-0}" -eq 4 ] && [ "${BASH_VERSINFO[1]:-0}" -lt 4 ]; }; then
+        echo -e "\n  ${C_RED}⚠️ Unsupported Bash version: ${BASH_VERSION:-unknown} (required: >= 4.4).${C_RESET}" >&2
+        echo -e "  ${C_GRAY}Please update Bash via your package manager and retry.${C_RESET}\n" >&2
+        exit 1
+    fi
+
+    if ! command -v tmux >/dev/null 2>&1; then
+        echo -e "\n  ${C_RED}⚠️ tmux not found (required: >= 3.4).${C_RESET}" >&2
+        echo -e "  ${C_GRAY}Re-run install.sh or install tmux >= 3.4 via your package manager.${C_RESET}\n" >&2
+        exit 1
+    fi
+
+    local _tv _tmaj _tmin
+    _tv=$(tmux -V 2>/dev/null | sed -n 's/^tmux[[:space:]]*\([0-9]*\.[0-9]*\).*/\1/p')
+    _tmaj="${_tv%%.*}"; _tmin="${_tv#*.}"
+    if [ -z "$_tmaj" ] || [ -z "$_tmin" ] || [ "$_tmaj" -lt 3 ] || { [ "$_tmaj" -eq 3 ] && [ "$_tmin" -lt 4 ]; }; then
+        echo -e "\n  ${C_RED}⚠️ Unsupported tmux version: $(tmux -V 2>/dev/null || echo unknown) (required: >= 3.4).${C_RESET}" >&2
+        echo -e "  ${C_GRAY}Re-run install.sh (auto-installs static fallback) or update tmux via your package manager.${C_RESET}\n" >&2
+        exit 1
+    fi
+}
+_check_runtime_deps
+
+# Guard against nested tmux sessions
+if [ -n "$TMUX" ]; then
+    echo -e "\n  ${C_YELLOW}⚠️ ETERNA is already running in this tmux session.${C_RESET}"
+    echo -e "  ${C_GRAY}To switch windows, click the tabs at the bottom or use F1-F12.${C_RESET}"
+    echo -e "  ${C_GRAY}To see available commands: ${C_RESET}${C_BOLD}eterna --help${C_RESET}\n"
+    exit 0
+fi
+
+# Guard against too small terminal window in interactive CLI mode
+_is_under_ttyd() {
+    [ -n "$ETERNA_WEB" ] && return 0
+    local cur_pid=$$
+    while [ -n "$cur_pid" ] && [ "$cur_pid" -gt 1 ]; do
+        local comm
+        comm=$(ps -o comm= -p "$cur_pid" 2>/dev/null || true)
+        if [[ "$comm" == *"ttyd"* ]]; then
+            return 0
+        fi
+        cur_pid=$(ps -o ppid= -p "$cur_pid" 2>/dev/null | tr -d ' ')
+    done
+    return 1
+}
+
+if [ -t 1 ] && ! _is_under_ttyd; then
+    read -r _term_lines _term_cols < <(stty size </dev/tty 2>/dev/null || stty size 2>/dev/null || echo "0 0")
+    if [ -z "$_term_cols" ] || [ "$_term_cols" -eq 0 ]; then
+        _term_cols=$(tput cols 2>/dev/null || echo 0)
+        _term_lines=$(tput lines 2>/dev/null || echo 0)
+    fi
+    _min_cols=150
+    _min_lines=38
+
+    if [ "$_term_cols" -lt "$_min_cols" ] || [ "$_term_lines" -lt "$_min_lines" ]; then
+        echo -e "\n  ${C_RED}⛔ Terminal window is too small!${C_RESET}\n"
+        echo -e "  ${C_GREEN}${C_BOLD}${_min_cols} × ${_min_lines}${C_RESET} ${C_GRAY}(current: ${_term_cols} × ${_term_lines})${C_RESET}"
+        echo -e "  ${C_GRAY}Minimum terminal size required (cols × rows) · resize window or zoom out${C_RESET}\n"
+        exit 1
+    fi
+fi
+
+# Uncomment the next line to reset the terminal on every launch.
+# WARNING: students lose unsaved work on an accidental F5.
+# tmux kill-session -t $SESSION 2>/dev/null
+
+# ── Session bootstrap ────────────────────────────────────────────────────────
+# Race guard: flock around session creation (concurrent launches).
+# The lock lives under ~/.cache/eterna: shared /tmp breaks after any root run.
+mkdir -p "$HOME/.cache/eterna"
+exec 200>"$HOME/.cache/eterna/eterna_init.lock"
+flock -w 2 -x 200 2>/dev/null || true
+
+# Probe the session — the build block below runs only when it is missing
+tmux has-session -t $SESSION 2>/dev/null
+
+if [ $? != 0 ]; then
+  # Suppress OSC color queries from the client
+  tmux set-option -s -a terminal-features '*:!ccolour' 2>/dev/null || true
+
+  cd "$HOME" || true
+
+  # Detached session with a placeholder window; setup.sh renames it later
+  tmux new-session -d -s $SESSION -c "$HOME" -n "tmp-init" -x 181 -y 46
+  # Clear the pane and drain buffered keystrokes so setup.sh starts clean
+  tmux send-keys -t $SESSION "clear; stty -echo; timeout 3 cat > /dev/null; stty echo; echo -ne '\033[2K\r'" C-m
+
+  # Start smooth Braille spinner if attached to an interactive terminal
+  _SPINNER_PID=""
+  if [ -t 1 ]; then
+    (
+      tput civis 2>/dev/null || true
+      _frames=('⠋' '⠙' '⠹' '⠸' '⠼' '⠴' '⠦' '⠧' '⠇' '⠏')
+      _i=0
+      while true; do
+        _f="${_frames[_i]}"
+        _i=$(( (_i + 1) % 10 ))
+        _wins=$(tmux list-windows -t "$SESSION" 2>/dev/null | wc -l)
+        _wins=${_wins:-0}
+        _pct=$(( _wins * 100 / 15 ))
+        [ "$_pct" -gt 100 ] && _pct=100
+        printf "\r\033[K  %b%s%b %s %b%d%%%b" "$C_NEON_GREEN" "$_f" "$C_RESET" "Loading ETERNA workspace..." "$C_GRAY" "$_pct" "$C_RESET"
+        sleep 0.08
+      done
+    ) &
+    _SPINNER_PID=$!
+  fi
+
+  # Load stack.conf (tab and pane names) of the active stack
+  if [ -f "$STACK_DIR/stack.conf" ]; then
+    source "$STACK_DIR/stack.conf"
+  fi
+
+  # Source setup.sh — it creates every tab and frame
+  if [ -f "$STACK_DIR/setup.sh" ]; then
+    source "$STACK_DIR/setup.sh"
+  else
+    if [ -n "$_SPINNER_PID" ]; then
+      kill -9 "$_SPINNER_PID" 2>/dev/null || true
+      wait "$_SPINNER_PID" 2>/dev/null || true
+      printf "\r\033[K"
+      tput cnorm 2>/dev/null || true
+    fi
+    echo -e "\n  ${C_RED}⚠️ setup.sh not found for stack: $ACTIVE_STACK${C_RESET}\n"
+    tmux kill-session -t $SESSION 2>/dev/null
+    exit 1
+  fi
+
+  # Stop spinner and restore cursor
+  if [ -n "$_SPINNER_PID" ]; then
+    printf "\r\033[K  %b✔%b %s %b100%%%b" "$C_NEON_GREEN" "$C_RESET" "Loading ETERNA workspace..." "$C_GRAY" "$C_RESET"
+    sleep 0.1
+    kill -9 "$_SPINNER_PID" 2>/dev/null || true
+    wait "$_SPINNER_PID" 2>/dev/null || true
+    printf "\r\033[K"
+    tput cnorm 2>/dev/null || true
+  fi
+fi
+
+# Release the lock and close FD 200
+flock -u 200 2>/dev/null || true
+exec 200>&- 2>/dev/null || true
+
+# Re-align panes when a client attaches or resizes
+tmux set-option -g aggressive-resize on 2>/dev/null || true
+tmux set-option -s -a terminal-features 'xterm*:!ccolour,xterm*:!palette,*:!ccolour,*:!palette' 2>/dev/null || true
+# Explicitly disable image passthrough for security (prevents escape-sequence injection)
+tmux set-option -g allow-passthrough off 2>/dev/null || true
+# tmux set-option -ga update-environment TERM 2>/dev/null || true
+# tmux set-option -ga update-environment TERM_PROGRAM 2>/dev/null || true
+tmux set-hook -g client-attached "run-shell 'bash \"$STACK_DIR/scripts/on-attach.sh\" 2>/dev/null || true'"
+tmux set-hook -g client-resized  "run-shell 'bash \"$STACK_DIR/scripts/on-attach.sh\" 2>/dev/null || true'"
+
+# ── Tab naming and selection ─────────────────────────────────────────────────
+# Dynamic tab renaming (locale switch without a session restart).
+# setup.sh tags every window with @dir; sessions created before the panel
+# reorder carry no @dir — for them the legacy index math stays valid.
+# Format: "window_index dir" (windows without @dir are filtered out).
+_WIN_MAP=$(tmux list-windows -t "$SESSION" -F '#{window_index} #{@dir}' 2>/dev/null | awk 'NF==2')
+
+if [ -n "$_WIN_MAP" ]; then
+    while read -r WIN_INDEX TAB_NAME; do
+        tmux rename-window -t "$SESSION:$WIN_INDEX" "${TAB_NAMES[$TAB_NAME]:-$TAB_NAME}" 2>/dev/null || true
+    done <<< "$_WIN_MAP"
+else
+    for TAB_DIR in "$STACK_DIR/tabs"/*; do
+        [ ! -d "$TAB_DIR" ] && continue
+        TAB_NAME=$(basename "$TAB_DIR")
+        WIN_INDEX=$(echo "$TAB_NAME" | cut -d'-' -f1 | sed 's/^0*//')
+        WIN_INDEX=$((WIN_INDEX - 1))
+        tmux rename-window -t "$SESSION:$WIN_INDEX" "${TAB_NAMES[$TAB_NAME]:-$TAB_NAME}" 2>/dev/null || true
+    done
+fi
+
+# ── Multi-client support (grouped sessions) ──────────────────────────────────
+# Each connecting client (terminal CLI or web panel ttyd) gets its own satellite
+# session grouped with $SESSION. They share all 15 tabs and running background tasks,
+# but each client keeps its own active window selection and independent resizing.
+CLIENT_SESSION="${SESSION}_$$"
+trap 'if [ -n "$CLIENT_SESSION" ]; then tmux kill-session -t "$CLIENT_SESSION" 2>/dev/null || true; fi' EXIT INT TERM HUP
+
+ATTACH_TARGET="$CLIENT_SESSION"
+if tmux has-session -t "$CLIENT_SESSION" 2>/dev/null; then
+    tmux kill-session -t "$CLIENT_SESSION" 2>/dev/null || true
+fi
+
+if ! tmux new-session -d -t "$SESSION" -s "$CLIENT_SESSION" 2>/dev/null; then
+    # Fallback to main session if grouped session creation fails
+    ATTACH_TARGET="$SESSION"
+else
+    # Auto-destroy satellite session as soon as its client disconnects
+    tmux set-hook -t "$CLIENT_SESSION" client-attached "set-option -t $CLIENT_SESSION destroy-unattached on" 2>/dev/null || true
+fi
+
+# Tag session so C-x knows whether to show confirmation prompt (CLI) or kill instantly (Web reconnect)
+if _is_under_ttyd; then
+    tmux set-option -t "$ATTACH_TARGET" @is_web 1 2>/dev/null || true
+else
+    tmux set-option -t "$ATTACH_TARGET" @is_web 0 2>/dev/null || true
+fi
+
+# Specific tab requested via URL (?tab=...)
+if [ -n "$CLIENT_TAB" ]; then
+    _SELECT_IDX=""
+    if [ -n "$_WIN_MAP" ]; then
+        _SELECT_IDX=$(awk -v p="$CLIENT_TAB" 'index($2,p){print $1; exit}' <<< "$_WIN_MAP")
+    else
+        for TAB_DIR in "$STACK_DIR/tabs"/*; do
+            [ -d "$TAB_DIR" ] || continue
+            TAB_NAME=$(basename "$TAB_DIR")
+            if [[ "$TAB_NAME" == *"$CLIENT_TAB"* ]]; then
+                _SELECT_IDX=$(echo "$TAB_NAME" | cut -d'-' -f1 | sed 's/^0*//')
+                _SELECT_IDX=$((_SELECT_IDX - 1))
+                break
+            fi
+        done
+    fi
+    if [ -n "$_SELECT_IDX" ]; then
+        tmux select-window -t "$ATTACH_TARGET:$_SELECT_IDX" 2>/dev/null || true
+    fi
+else
+    # Default startup tab: 02-main (Home) with focus on pane 0 (TERMINAL (BASH)).
+    # CRITICAL: Never rename [02-main] or alter this default startup focus.
+    # Users expect to start directly in the bash terminal frame on the 'main' tab.
+    _MAIN_IDX=""
+    if [ -n "$_WIN_MAP" ]; then
+        _MAIN_IDX=$(awk 'index($2,"02-main") || index($2,"main"){print $1; exit}' <<< "$_WIN_MAP")
+    fi
+    _MAIN_IDX="${_MAIN_IDX:-1}"
+    tmux select-window -t "$ATTACH_TARGET:$_MAIN_IDX" 2>/dev/null || true
+    tmux select-pane -t "$ATTACH_TARGET:$_MAIN_IDX.0" 2>/dev/null || true
+fi
+
+# Repaint the terminal's OWN default background (pixels outside the tmux
+# grid — cell-rounding tail, chrome behind the grid — inherit the host
+# terminal scheme, e.g. the Ubuntu purple in Windows Terminal) with the
+# theme pane color while attached. OSC 111 restores it on exit. Skipped
+# inside tmux and when stdout is not a TTY.
+_ET_BG="${TMUX_WINDOW_BG:-}"
+if [ -z "$_ET_BG" ]; then
+    _THEME_SH="$BASE_DIR/config/themes/${THEME:-default}/theme.sh"
+    [ -f "$_THEME_SH" ] || _THEME_SH="$BASE_DIR/config/themes/default/theme.sh"
+    _ET_BG=$(sed -n 's/^export TMUX_WINDOW_BG="\([^"]*\)".*/\1/p' "$_THEME_SH" 2>/dev/null | head -1)
+fi
+_ET_BG="${_ET_BG:-#1e1e1e}"
+if [ -z "$TMUX" ] && [ -t 1 ]; then
+    printf '\033]11;%s\033\\' "$_ET_BG"
+fi
+
+# Attach and hand control to the user (satellite session preserves other clients)
+tmux attach-session -t "$ATTACH_TARGET"
+
+# Restore the terminal default background after detach
+if [ -z "$TMUX" ] && [ -t 1 ]; then
+    printf '\033]111\033\\'
+fi
+
+# Erase the tmux "[exited]/[detached]" line (cursor up + clear)
+echo -ne "\033[1A\033[K\r"
+
+# Ensure satellite session is destroyed on disconnect
+if [ "$ATTACH_TARGET" = "$CLIENT_SESSION" ]; then
+    tmux kill-session -t "$CLIENT_SESSION" 2>/dev/null || true
+fi
+echo -ne "\033[1A\033[K\r"
+
+echo -e "\n  ${C_VIOLET}✔${C_RESET} ${C_GRAY}ETERNA console closed.${C_RESET}"
+echo -e "  ${C_GRAY}Help:      ${C_RESET}${C_BOLD}eterna --help${C_RESET}\n"
+exit 0

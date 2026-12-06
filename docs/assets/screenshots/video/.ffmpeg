@@ -1,0 +1,13 @@
+for ms in 1450 2300; do
+  dur=$(awk "BEGIN {printf \"%.2f\", $ms/1000}")
+  ffmpeg -y \
+    -loop 1 -t "$dur" -i 1.png \
+    -loop 1 -t "$dur" -i 2.png \
+    -loop 1 -t "$dur" -i 3.png \
+    -loop 1 -t "$dur" -i 4.png \
+    -loop 1 -t "$dur" -i 5.png \
+    -filter_complex "[0:v][1:v][2:v][3:v][4:v]concat=n=5:v=1:a=0,scale=trunc(iw/2)*2:trunc(ih/2)*2:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p[v]" \
+    -map "[v]" -r 30 -c:v libx264 -crf 14 -tune stillimage -preset slow \
+    -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv \
+    -movflags +faststart "tabs_${ms}ms.mp4"
+done

@@ -1,0 +1,14 @@
+// ETERNA managed configuration — unattended-upgrades policy (no auto reboot).
+// Installed to /etc/apt/apt.conf.d/50unattended-upgrades-eterna (Debian/Ubuntu only).
+Unattended-Upgrade::Allowed-Origins {
+    "${distro_id}:${distro_codename}-security";
+    "${distro_id}ESMApps:${distro_codename}-apps-security";
+    "${distro_id}ESM:${distro_codename}-infra-security";
+};
+
+// Keep the host reachable: never reboot automatically.
+Unattended-Upgrade::Automatic-Reboot "false";
+
+Unattended-Upgrade::Remove-Unused-Dependencies "true";
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+Unattended-Upgrade::SyslogEnable "true";

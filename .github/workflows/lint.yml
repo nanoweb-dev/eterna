@@ -1,0 +1,27 @@
+name: Syntax & Integrity Check
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Bash syntax
+        run: |
+          set -e
+          for f in install.sh uninstall.sh bin/eterna bin/eterna-web $(find config stack -type f -name "*.sh"); do
+            bash -n "$f"
+          done
+
+      - name: Validate JSON manifest
+        run: python3 -m json.tool ui/manifest.json > /dev/null
