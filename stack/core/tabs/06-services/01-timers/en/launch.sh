@@ -25,7 +25,7 @@ while true; do
   _reset_tty
   clear
   echo ""
-  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} ⏱️ SCHEDULER ${C_RESET}"
+  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} ⏰ SCHEDULER ${C_RESET}"
   echo ""
   echo -e "  ${C_CODE_BG}${C_CODE_FG} systemd / cron ${C_RESET} ${C_GRAY}— schedule one-shot/recurring tasks.${C_RESET}"
   echo ""
@@ -90,7 +90,7 @@ while true; do
     1)
       clear
       echo ""
-      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🗓️ SCHEDULE ONE-SHOT JOB ${C_RESET}"
+      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 📅 SCHEDULE ONE-SHOT JOB ${C_RESET}"
       echo ""
       echo -e "  ${C_CODE_BG}${C_CODE_FG} systemd-run ${C_RESET} ${C_GRAY}— step-by-step setup wizard.${C_RESET}"
       echo ""
@@ -166,7 +166,7 @@ while true; do
     2)
       clear
       echo ""
-      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🗓️ CANCEL TIMER (SYSTEMCTL STOP) ${C_RESET}"
+      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 📅 CANCEL TIMER (SYSTEMCTL STOP) ${C_RESET}"
       echo ""
       echo -e "  ${C_YELLOW}Active user timers (${USER}):${C_RESET}"
       systemctl --user list-timers --no-pager 2>/dev/null || echo -e "  ${C_GRAY}No user timers found.${C_RESET}"
@@ -198,7 +198,7 @@ while true; do
     3)
       clear
       echo ""
-      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🗓️ CRON TASKS (${USER}) ${C_RESET}"
+      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 📅 CRON TASKS (${USER}) ${C_RESET}"
       echo ""
       echo -e "  ${C_YELLOW}Current crontab tasks for user (${USER}):${C_RESET}"
       echo -e "  ${C_GRAY}-----------------------------------------${C_RESET}"
@@ -215,7 +215,7 @@ while true; do
     4)
       clear
       echo ""
-      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🗓️ SYSTEM CRON TASKS (ROOT) ${C_RESET}"
+      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 📅 SYSTEM CRON TASKS (ROOT) ${C_RESET}"
       echo ""
       echo -e "  ${C_YELLOW}Current system crontab tasks (root):${C_RESET}"
       echo -e "  ${C_GRAY}-----------------------------------------${C_RESET}"
@@ -232,7 +232,7 @@ while true; do
     5)
       clear
       echo ""
-      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🗓️ ACTIVE TIMERS TABLE ${C_RESET}"
+      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 📅 ACTIVE TIMERS TABLE ${C_RESET}"
       echo ""
       echo -e "  ${C_YELLOW}System timers (systemctl list-timers):${C_RESET}"
       echo -e "  ${C_GRAY}-----------------------------------------${C_RESET}"
@@ -251,7 +251,7 @@ while true; do
         journalctl -u "*.timer" -u "*.service" -n 500 --no-pager 2>/dev/null | lnav -t
       else
         echo ""
-        echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🗓️ TIMER LOGS (JOURNALCTL) ${C_RESET}"
+        echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 📅 TIMER LOGS (JOURNALCTL) ${C_RESET}"
         echo ""
         echo -e "  ${C_YELLOW}Recent timer execution logs (journalctl):${C_RESET}"
         echo -e "  ${C_GRAY}-----------------------------------------${C_RESET}"

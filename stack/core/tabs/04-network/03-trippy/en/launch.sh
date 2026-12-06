@@ -21,7 +21,7 @@ while true; do
   _reset_tty
   clear
   echo ""
-  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🗺️ NETWORK TRACER (TRIPPY) ${C_RESET}"
+  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🌐 NETWORK TRACER (TRIPPY) ${C_RESET}"
   echo ""
   echo -e "  ${C_CODE_BG}${C_CODE_FG} trippy ${C_RESET} ${C_GRAY}— network trace, visual packet path analyzer.${C_RESET}"
   echo ""
@@ -149,7 +149,7 @@ while true; do
 
   clear
   echo ""
-  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🗺️ NETWORK TRACER (TRIPPY) ${C_RESET}"
+  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🌐 NETWORK TRACER (TRIPPY) ${C_RESET}"
   echo ""
   echo -e "  ${C_CYAN}Running: $CMD${C_RESET}"
   echo -e "  ${C_GRAY}ℹ To exit traceroute press [q] or [Ctrl+C]${C_RESET}"

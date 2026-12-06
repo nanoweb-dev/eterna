@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: LicenseRef-ETERNA
 # See LICENSE file in the project root for full license terms.
 
-# Version: v26.12.0
+# Version: v26.12.1
 # ETERNA installer — thin orchestrator.
 #
 # Pipeline:
@@ -40,7 +40,7 @@ _sudo() {
 ETERNA_GITHUB_USER="${ETERNA_GITHUB_USER:-nanoweb-dev}"
 ETERNA_GITHUB="${ETERNA_GITHUB:-https://github.com/${ETERNA_GITHUB_USER}/eterna}"
 ETERNA_RELEASES="${ETERNA_RELEASES:-${ETERNA_GITHUB}/releases}"
-ETERNA_RELEASE_FALLBACK="v26.12.0"
+ETERNA_RELEASE_FALLBACK="v26.12.1"
 
 # ETERNA brand colors — hardcode fallback for fresh `curl | bash` runs (no
 # files exist yet). config/themes/default/theme.sh is the single source of

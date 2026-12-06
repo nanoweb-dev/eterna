@@ -92,7 +92,7 @@ while true; do
   _reset_tty
   clear
   echo ""
-  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} ☸️ KUBERNETES (K3S / K9S) ${C_RESET}"
+  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 📦 KUBERNETES (K3S / K9S) ${C_RESET}"
   echo ""
   echo -e "  ${C_CODE_BG}${C_CODE_FG} k3s / k9s ${C_RESET} ${C_GRAY}— K3s-кластер / K9s — TUI-монитор подов.${C_RESET}"
   echo ""

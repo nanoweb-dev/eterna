@@ -26,7 +26,7 @@ while true; do
   _reset_tty
   clear
   echo ""
-  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} ☁️ HTTP ТУННЕЛЬ (CLOUDFLARE) ${C_RESET}"
+  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🌐 HTTP ТУННЕЛЬ (CLOUDFLARE) ${C_RESET}"
   echo ""
   echo -e "  ${C_CODE_BG}${C_CODE_FG} cloudflared ${C_RESET} ${C_GRAY}— быстрый HTTPS-проброс веб-сервисов в интернет.${C_RESET}"
   echo ""

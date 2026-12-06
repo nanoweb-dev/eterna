@@ -20,7 +20,7 @@ while true; do
   _reset_tty
   clear
   echo ""
-  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🗺️ ТРАССИРОВКА СЕТИ (TRIPPY) ${C_RESET}"
+  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🌐 ТРАССИРОВКА СЕТИ (TRIPPY) ${C_RESET}"
   echo ""
   echo -e "  ${C_CODE_BG}${C_CODE_FG} trippy ${C_RESET} ${C_GRAY}— трассировка сети, визуальный путь сетевых пакетов.${C_RESET}"
   echo ""
@@ -148,7 +148,7 @@ while true; do
 
   clear
   echo ""
-  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🗺️ ТРАССИРОВКА СЕТИ (TRIPPY) ${C_RESET}"
+  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🌐 ТРАССИРОВКА СЕТИ (TRIPPY) ${C_RESET}"
   echo ""
   echo -e "  ${C_CYAN}Запуск: $CMD${C_RESET}"
   echo -e "  ${C_GRAY}ℹ Для выхода из трассировки нажмите [q] или [Ctrl+C]${C_RESET}"

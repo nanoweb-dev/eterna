@@ -10,7 +10,7 @@
 #
 # The web panel (ttyd) invokes this script as: eterna cli [tab]
 
-ETERNA_VERSION="v26.12.0"
+ETERNA_VERSION="v26.12.1"
 SESSION="user_env"
 
 # Prepend ~/.local/bin so ETERNA fallback binaries (e.g. tmux >= 3.4) override older host packages

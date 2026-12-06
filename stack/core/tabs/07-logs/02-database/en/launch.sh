@@ -57,7 +57,7 @@ while true; do
       eterna_install_tool "lnav" "bin" "lnav" || { sleep 2; continue; }
     else
       echo ""
-      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🗄️ LOGS (LNAV DATABASES) ${C_RESET}"
+      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 💾 LOGS (LNAV DATABASES) ${C_RESET}"
       echo ""
       echo -e "  ${C_RED}lnav utility is not installed.${C_RESET}"
       echo ""
@@ -76,7 +76,7 @@ while true; do
   [ -n "$RD_PATH" ] && ALL_DB_PATHS+=("$RD_PATH")
 
   echo ""
-  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🗄️ LOGS (LNAV DATABASES) ${C_RESET}"
+  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 💾 LOGS (LNAV DATABASES) ${C_RESET}"
   echo ""
   echo -e "${C_YELLOW}Select database:${C_RESET}"
 
@@ -175,7 +175,7 @@ while true; do
         elif [ "$SELECTED" = "__MANUAL__" ]; then
           clear
           echo ""
-          echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🗄️ LOGS (LNAV DATABASES) ${C_RESET}"
+          echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 💾 LOGS (LNAV DATABASES) ${C_RESET}"
           echo ""
           echo -e "  ${C_YELLOW}Manual log path entry:${C_RESET}"
           echo -e "  ${C_GRAY}Enter path (e.g. /var/log/postgresql, ~ or .)${C_RESET}"
@@ -185,7 +185,7 @@ while true; do
       else
         clear
         echo ""
-        echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🗄️ LOGS (LNAV DATABASES) ${C_RESET}"
+        echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 💾 LOGS (LNAV DATABASES) ${C_RESET}"
         echo ""
         echo -e "  ${C_YELLOW}Manual database log path entry:${C_RESET}"
         echo -e "  ${C_GRAY}Enter path (e.g. /var/log/postgresql/main.log)${C_RESET}"

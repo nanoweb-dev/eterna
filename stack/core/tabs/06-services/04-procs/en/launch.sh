@@ -192,7 +192,7 @@ while true; do
     6)
       clear
       echo ""
-      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🖥️ NODE SPECIFICATIONS ${C_RESET}"
+      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 💻 NODE SPECIFICATIONS ${C_RESET}"
       echo ""
       _fmt_kb() {
         awk -v k="$1" 'BEGIN {

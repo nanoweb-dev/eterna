@@ -28,7 +28,7 @@ while true; do
   _reset_tty
   clear
   echo ""
-  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🕳️ TCP ТУННЕЛЬ (BORE) ${C_RESET}"
+  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🔌 TCP ТУННЕЛЬ (BORE) ${C_RESET}"
   echo ""
   echo -e "  ${C_CODE_BG}${C_CODE_FG} bore ${C_RESET} ${C_GRAY}— проброс TCP-портов (SSH, БД) через шлюз bore.pub.${C_RESET}"
   echo ""

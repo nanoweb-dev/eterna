@@ -5,6 +5,17 @@ All notable changes to the ETERNA project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Calendar Versioning (CalVer)](https://calver.org/) (`vYY.MM.PATCH`).
 
+## [v26.12.1] - 2026-12-06
+
+### Changed
+- Static `ttyd` build without HTTP/2 (`-DLWS_WITH_HTTP2=OFF`) eliminating TLS `401` stalls.
+
+### Fixed
+- System-wide `/usr/local/bin/eterna` symlink for immediate CLI availability after installation.
+- Always link bundled static `tmux` runtime and fix multi-pane splits across `tmux 3.4+`.
+- Reordered `eterna-web` SSL/passphrase flow and enforced `Consolas` font stack for web rendering.
+- Fixed wide-glyph title badge alignment across split panes.
+
 ## [v26.12.0] - 2026-12-02
 
 ### Added

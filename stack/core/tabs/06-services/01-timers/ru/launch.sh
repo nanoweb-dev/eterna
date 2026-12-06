@@ -25,7 +25,7 @@ while true; do
   _reset_tty
   clear
   echo ""
-  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} ⏱️ ПЛАНИРОВЩИК ${C_RESET}"
+  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} ⏰ ПЛАНИРОВЩИК ${C_RESET}"
   echo ""
   echo -e "  ${C_CODE_BG}${C_CODE_FG} systemd / cron ${C_RESET} ${C_GRAY}— планирование разовых и периодических задач.${C_RESET}"
   echo ""
@@ -90,7 +90,7 @@ while true; do
     1)
       clear
       echo ""
-      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🗓️ СОЗДАНИЕ РАЗОВОЙ ЗАДАЧИ ${C_RESET}"
+      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 📅 СОЗДАНИЕ РАЗОВОЙ ЗАДАЧИ ${C_RESET}"
       echo ""
       echo -e "  ${C_CODE_BG}${C_CODE_FG} systemd-run ${C_RESET} ${C_GRAY}— пошаговый мастер настройки времени и команды.${C_RESET}"
       echo ""
@@ -166,7 +166,7 @@ while true; do
     2)
       clear
       echo ""
-      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🗓️ ОТМЕНА ТАЙМЕРА (SYSTEMCTL STOP) ${C_RESET}"
+      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 📅 ОТМЕНА ТАЙМЕРА (SYSTEMCTL STOP) ${C_RESET}"
       echo ""
       echo -e "  ${C_YELLOW}Активные таймеры пользователя (${USER}):${C_RESET}"
       systemctl --user list-timers --no-pager 2>/dev/null || echo -e "  ${C_GRAY}Нет пользовательских таймеров.${C_RESET}"
@@ -198,7 +198,7 @@ while true; do
     3)
       clear
       echo ""
-      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🗓️ ЗАДАЧИ CRON (${USER}) ${C_RESET}"
+      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 📅 ЗАДАЧИ CRON (${USER}) ${C_RESET}"
       echo ""
       echo -e "  ${C_YELLOW}Текущие регулярные задачи crontab пользователя (${USER}):${C_RESET}"
       echo -e "  ${C_GRAY}-----------------------------------------${C_RESET}"
@@ -215,7 +215,7 @@ while true; do
     4)
       clear
       echo ""
-      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🗓️ СИСТЕМНЫЕ ЗАДАЧИ CRON (ROOT) ${C_RESET}"
+      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 📅 СИСТЕМНЫЕ ЗАДАЧИ CRON (ROOT) ${C_RESET}"
       echo ""
       echo -e "  ${C_YELLOW}Текущие системные задачи crontab (root):${C_RESET}"
       echo -e "  ${C_GRAY}-----------------------------------------${C_RESET}"
@@ -232,7 +232,7 @@ while true; do
     5)
       clear
       echo ""
-      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🗓️ ТАБЛИЦА АКТИВНЫХ ТАЙМЕРОВ ${C_RESET}"
+      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 📅 ТАБЛИЦА АКТИВНЫХ ТАЙМЕРОВ ${C_RESET}"
       echo ""
       echo -e "  ${C_YELLOW}Системные таймеры (systemctl list-timers):${C_RESET}"
       echo -e "  ${C_GRAY}-----------------------------------------${C_RESET}"
@@ -251,7 +251,7 @@ while true; do
         journalctl -u "*.timer" -u "*.service" -n 500 --no-pager 2>/dev/null | lnav -t
       else
         echo ""
-        echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🗓️ ЖУРНАЛ ТАЙМЕРОВ (LOGS) ${C_RESET}"
+        echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 📅 ЖУРНАЛ ТАЙМЕРОВ (LOGS) ${C_RESET}"
         echo ""
         echo -e "  ${C_YELLOW}Последние записи журнала выполнения таймеров (journalctl):${C_RESET}"
         echo -e "  ${C_GRAY}-----------------------------------------${C_RESET}"

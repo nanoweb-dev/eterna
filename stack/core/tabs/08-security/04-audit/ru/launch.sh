@@ -291,7 +291,7 @@ while true; do
           1)
             clear
             echo ""
-            echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🛡️ ПАТЧИ БЕЗОПАСНОСТИ (CVE) ${C_RESET}"
+            echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🔒 ПАТЧИ БЕЗОПАСНОСТИ (CVE) ${C_RESET}"
             echo ""
             if command -v apt-get &>/dev/null; then
               echo -e "  ${C_CYAN}Обновление списка пакетов...${C_RESET}"
@@ -437,7 +437,7 @@ while true; do
             fi
             clear
             echo ""
-            echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🕵️ RKHUNTER (ПОИСК РУТКИТОВ) ${C_RESET}"
+            echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🔎 RKHUNTER (ПОИСК РУТКИТОВ) ${C_RESET}"
             echo ""
             echo -e "  ${C_CYAN}Проверка системных бинарников и бэкдоров...${C_RESET}"
             echo ""
