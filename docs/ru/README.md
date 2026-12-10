@@ -80,8 +80,8 @@ eterna stop            # Отключить CLI-сессию
 eterna web             # Запуск веб-панели
 eterna web --local     # Запуск только на 127.0.0.1 (SSH-туннель / VPN)
 eterna web --public    # Запуск на публичном HTTPS
-eterna web stop        # Остановить веб-панель
 eterna web --insecure  # Запуск без SSL (для тестов)
+eterna web stop        # Остановить веб-панель
 
 eterna status          # Статус системы
 eterna pw              # Показать пароль веб-панели

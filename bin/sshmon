@@ -37,6 +37,7 @@ done
 
 MODE="overview"
 RUN_ONCE=0
+REFRESH_SEC=10
 
 for arg in "$@"; do
   case "$arg" in
@@ -44,7 +45,7 @@ for arg in "$@"; do
     -1|--once)   RUN_ONCE=1 ;;
     -h|--help)
       echo -e "\n  Usage: sshmon [--failed | --once | --help]\n"
-      echo -e "  Hotkeys: [f] Toggle Failed Only  [r] Refresh  [q] Quit\n"
+      echo -e "  Hotkeys: [f] Failed only  [r] Refresh  [q] Quit\n"
       exit 0
       ;;
   esac
@@ -85,35 +86,46 @@ _read_ssh_logs() {
   return 1
 }
 
-# Parse active sessions via who(1)
+# Parse active sessions via who(1) — handles both 5-col and 6-col (Debian 13) formats
 _render_sessions() {
   local rows
   rows=$(who 2>/dev/null | awk '{
+    usr = $1
     ip = $NF; gsub(/[()]/, "", ip)
-    printf "  %-14s %-8s %-18s %s %s\n", $1, $2, ip, $3, $4
+    tty = "-"
+    dt = ""
+    for (i = 2; i < NF; i++) {
+      if ($i ~ /^(pts\/|tty)/) tty = $i
+      else if ($i ~ /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/ || $i ~ /^[A-Z][a-z]{2}$/) {
+        dt = $i " " $(i+1)
+        break
+      }
+    }
+    if (dt == "") dt = $(NF-2) " " $(NF-1)
+    printf "  %-14s %-8s %-18s %s\n", usr, tty, ip, dt
   }')
   local count=0
   [ -n "$rows" ] && count=$(printf '%s\n' "$rows" | wc -l)
 
-  echo -e "  ${C_YELLOW}ACTIVE SESSIONS (${count})${C_RESET}"
+  echo -e "  ${C_YELLOW}LIVE SESSIONS (${count})${C_RESET}"
   if [ "$count" -eq 0 ]; then
     echo -e "  ${C_GRAY}(none)${C_RESET}"
   else
-    printf "  ${C_GRAY}%-14s %-8s %-18s %s${C_RESET}\n" "USER" "TTY" "SOURCE" "LOGIN"
+    printf "  ${C_GRAY}%-14s %-8s %-18s %s${C_RESET}\n" "USER" "TTY" "HOST" "SINCE"
     printf '%s\n' "$rows"
   fi
 }
 
-# Single-pass AWK parser for failed IPs and recent auth events
+# Single-pass AWK parser for attacker summary and newest-first auth stream
 _render_logs() {
-  local logs="$1"
+  local logs="$1" max_events="$2"
   if [ -z "$logs" ]; then
     echo -e "  ${C_GRAY}No readable SSH logs (try running with sudo).${C_RESET}"
     return 0
   fi
 
   local parsed
-  parsed=$(printf '%s\n' "$logs" | awk -v mode="$MODE" '
+  parsed=$(printf '%s\n' "$logs" | awk -v mode="$MODE" -v max_ev="$max_events" '
     function extract_ip(line,    m) {
       if (match(line, /([0-9]{1,3}\.){3}[0-9]{1,3}/)) return substr(line, RSTART, RLENGTH)
       if (match(line, /from [0-9a-fA-F:]+/)) {
@@ -138,24 +150,24 @@ _render_logs() {
       ev = ""
 
       if ($0 ~ /Accepted [^ ]+ for /) {
-        ev = "ACCEPTED"
+        ev = "ALLOW"
       } else if ($0 ~ /Invalid user /) {
-        ev = "INVALID_USER"
+        ev = "NO_USER"
       } else if ($0 ~ /Failed (password|publickey|none|keyboard-interactive)/ || $0 ~ /authentication failure/) {
-        ev = "FAILED_AUTH"
+        ev = "BAD_AUTH"
       } else if ($0 ~ /Connection (closed|reset) by (authenticating|invalid) user/ || $0 ~ /Disconnected from (authenticating|invalid) user/ || $0 ~ /banner exchange/) {
-        ev = "PREAUTH_DROP"
+        ev = "DROP"
       } else {
         next
       }
 
-      if (ev != "ACCEPTED" && ip != "") {
+      if (ev != "ALLOW" && ip != "") {
         fails[ip]++
         last_seen[ip] = ts
         if (usr != "-") last_usr[ip] = usr
       }
 
-      if (mode == "failed" && ev == "ACCEPTED") next
+      if (mode == "failed" && ev == "ALLOW") next
       n_ev++
       ev_ts[n_ev] = ts
       ev_type[n_ev] = ev
@@ -163,74 +175,79 @@ _render_logs() {
       ev_usr[n_ev] = usr
     }
     END {
-      print "===TOP_FAILED==="
+      print "===TOP_ATTACKERS==="
       for (ip in fails) {
         printf "%08d\t%s\t%s\t%s\n", fails[ip], ip, (ip in last_usr ? last_usr[ip] : "-"), last_seen[ip]
       }
-      print "===EVENTS==="
-      start = (n_ev > 12 ? n_ev - 11 : 1)
-      for (i = start; i <= n_ev; i++) {
+      print "===AUTH_STREAM==="
+      stop = (n_ev > max_ev ? n_ev - max_ev + 1 : 1)
+      for (i = n_ev; i >= stop; i--) {
         printf "%s\t%s\t%s\t%s\n", ev_ts[i], ev_type[i], ev_ip[i], ev_usr[i]
       }
     }
   ')
 
   local top_block ev_block
-  top_block=$(printf '%s\n' "$parsed" | sed -n '/^===TOP_FAILED===$/,/^===EVENTS===$/{ /^===/d; p; }' | sort -rn | head -n 10)
-  ev_block=$(printf '%s\n' "$parsed" | sed -n '/^===EVENTS===$/,$ { /^===/d; p; }')
+  top_block=$(printf '%s\n' "$parsed" | sed -n '/^===TOP_ATTACKERS===$/,/^===AUTH_STREAM===$/{ /^===/d; p; }' | sort -rn | head -n 6)
+  ev_block=$(printf '%s\n' "$parsed" | sed -n '/^===AUTH_STREAM===$/,$ { /^===/d; p; }')
 
-  echo -e "  ${C_YELLOW}TOP FAILED IPS${C_RESET}"
+  echo -e "  ${C_YELLOW}BLOCKED / FAILED SOURCES${C_RESET}"
   if [ -z "$top_block" ]; then
     echo -e "  ${C_GRAY}(none)${C_RESET}"
   else
-    printf "  ${C_GRAY}%-18s %-6s %-16s %s${C_RESET}\n" "IP" "FAILS" "LAST LOGIN" "LAST SEEN"
+    printf "  ${C_GRAY}%-18s %-7s %-16s %s${C_RESET}\n" "SOURCE IP" "COUNT" "TARGET USER" "LAST ATTEMPT"
     while IFS=$'\t' read -r cnt ip usr seen; do
       cnt=$((10#$cnt))
-      printf "  %-18s ${C_RED}%-6d${C_RESET} %-16s ${C_GRAY}%s${C_RESET}\n" "$ip" "$cnt" "$usr" "$seen"
+      printf "  %-18s ${C_RED}%-7d${C_RESET} %-16s ${C_GRAY}%s${C_RESET}\n" "$ip" "$cnt" "$usr" "$seen"
     done <<< "$top_block"
   fi
 
   echo ""
   if [ "$MODE" = "failed" ]; then
-    echo -e "  ${C_YELLOW}FAILED ATTEMPTS${C_RESET}"
+    echo -e "  ${C_YELLOW}FAILED STREAM (NEWEST FIRST)${C_RESET}"
   else
-    echo -e "  ${C_YELLOW}RECENT EVENTS${C_RESET}"
+    echo -e "  ${C_YELLOW}AUTH STREAM (NEWEST FIRST)${C_RESET}"
   fi
 
   if [ -z "$ev_block" ]; then
     echo -e "  ${C_GRAY}(none)${C_RESET}"
   else
+    printf "  ${C_GRAY}%-16s %-9s %-18s %s${C_RESET}\n" "TIME" "STATUS" "SOURCE IP" "USER"
     while IFS=$'\t' read -r ts ev ip usr; do
       local col="$C_YELLOW"
       case "$ev" in
-        ACCEPTED)     col="$C_GREEN" ;;
-        INVALID_USER) col="$C_RED" ;;
-        FAILED_AUTH)  col="$C_RED" ;;
+        ALLOW)    col="$C_GREEN" ;;
+        NO_USER)  col="$C_RED" ;;
+        BAD_AUTH) col="$C_RED" ;;
       esac
-      printf "  ${C_GRAY}%-16s${C_RESET} ${col}%-13s${C_RESET} %-18s ${C_GRAY}user:${C_RESET} %s\n" "$ts" "$ev" "$ip" "$usr"
+      printf "  ${C_GRAY}%-16s${C_RESET} ${col}%-9s${C_RESET} %-18s %s\n" "$ts" "$ev" "$ip" "$usr"
     done <<< "$ev_block"
   fi
 }
 
-_render_screen() {
-  local ports logs mode_lbl
+_build_frame() {
+  local ports logs mode_lbl term_h body_top top_lines ev_budget
   ports=$(_get_ssh_ports)
   logs=$(_read_ssh_logs || true)
   [ "$MODE" = "failed" ] && mode_lbl="${C_RED}FAILED ONLY${C_RESET}" || mode_lbl="${C_GREEN}OVERVIEW${C_RESET}"
 
-  if [ "$RUN_ONCE" -eq 0 ]; then
-    printf '\033[H\033[J'
-  fi
   echo ""
-  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🛡️ SSH MONITOR ${C_RESET}  ${C_GRAY}$(date '+%H:%M:%S')  port: [${ports}]  mode:${C_RESET} ${mode_lbl}"
+  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🛡️ SSH MONITOR ${C_RESET}  ${C_GRAY}$(date '+%H:%M:%S')  port: [${ports}]  refresh: ${REFRESH_SEC}s  mode:${C_RESET} ${mode_lbl}"
   echo ""
 
+  body_top=""
   if [ "$MODE" = "overview" ]; then
-    _render_sessions
-    echo ""
+    body_top=$(_render_sessions)
+    printf '%s\n\n' "$body_top"
   fi
 
-  _render_logs "$logs"
+  term_h=$(tput lines 2>/dev/null || echo 36)
+  top_lines=14
+  [ -n "$body_top" ] && top_lines=$(( top_lines + $(printf '%s\n' "$body_top" | wc -l) + 1 ))
+  ev_budget=$(( term_h - top_lines - 3 ))
+  [ "$ev_budget" -lt 6 ] && ev_budget=6
+
+  _render_logs "$logs" "$ev_budget"
   echo ""
   if [ "$RUN_ONCE" -eq 0 ]; then
     echo -e "  ${C_GRAY}[f] Failed only  [r] Refresh  [q] Quit${C_RESET}"
@@ -238,15 +255,17 @@ _render_screen() {
 }
 
 if [ "$RUN_ONCE" -eq 1 ]; then
-  _render_screen
+  _build_frame
   exit 0
 fi
 
 tput civis 2>/dev/null || true
 while true; do
-  _render_screen
+  # Buffer full frame and overwrite lines in place to eliminate flicker
+  frame=$(_build_frame | sed 's/$/\x1b[K/')
+  printf '\033[H%s\033[J' "$frame"
   key=""
-  IFS= read -rsn1 -t 2 key || true
+  IFS= read -rsn1 -t "$REFRESH_SEC" key || true
   case "$key" in
     q|Q) break ;;
     f|F)

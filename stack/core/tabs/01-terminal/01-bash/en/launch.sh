@@ -286,7 +286,7 @@ while true; do
   echo -e "    ${C_GRAY}• SSH port:   ${C_RESET}$ST_PORT"
   echo -e "    ${C_GRAY}• Updates:    ${C_RESET}$ST_UPD"
   echo ""
-  echo -e "  ${C_GRAY}[i] Status refreshes every 10s.${C_RESET}"
+  echo -e "  ${C_GRAY}ℹ Status refreshes every 10s.${C_RESET}"
   echo ""
 
   echo -e "${C_YELLOW}1. ACCESS SETUP (Packages, User, Keys):${C_RESET}"
@@ -404,7 +404,7 @@ while true; do
         elif command -v sudo &>/dev/null; then
           sudo bash -c "$_apt_cmd"
         else
-          echo -e "  ${C_GRAY}[i] sudo missing — root password required for su.${C_RESET}"
+          echo -e "  ${C_GRAY}ℹ sudo missing — root password required for su.${C_RESET}"
           su -c "$_apt_cmd"
         fi
       elif command -v pacman &>/dev/null; then
@@ -437,7 +437,7 @@ while true; do
         [[ "$CREATE_EXTRA" != "y" && "$CREATE_EXTRA" != "Y" ]] && continue
         echo ""
       fi
-      echo -e "  ${C_GRAY}[i] Any name (admin, ops, atlas, custom — unique is safer).${C_RESET}"
+      echo -e "  ${C_GRAY}ℹ Any name (admin, ops, atlas, custom — unique is safer).${C_RESET}"
       echo ""
       read -e -p "  New username [default: admin]: " -r NEW_USER
       NEW_USER="${NEW_USER:-admin}"
@@ -494,13 +494,15 @@ while true; do
               DICE_PASS=$(bash -c 'source "$HOME/.config/eterna/config/auth/auth.sh" >/dev/null 2>&1 && auth_generate')
               if [ -n "$DICE_PASS" ] && printf '%s:%s\n' "$NEW_USER" "$DICE_PASS" | _priv chpasswd 2>/dev/null; then
                 echo ""
+                echo -e "  ${C_GRAY}-----------------------------------------${C_RESET}"
+                echo ""
                 echo -e "  ${C_VIOLET}🔑${C_RESET} Passphrase for ${C_BOLD}${NEW_USER}${C_RESET}"
                 echo ""
                 echo -e "    ${C_GRAY}Username:${C_RESET}    ${C_BOLD}${NEW_USER}${C_RESET}"
                 echo -e "    ${C_GRAY}Passphrase:${C_RESET}  ${C_CYAN}${C_BOLD}${DICE_PASS}${C_RESET}"
                 echo ""
                 echo -e "  ${C_GRAY}🛡️ DiceWare: 4 words (~52 bits entropy). Strong & uncrackable.${C_RESET}"
-                echo -e "  ${C_GRAY}Save this password (shown once). Change: ${C_CYAN}passwd ${NEW_USER}${C_RESET}"
+                echo -e "  ${C_YELLOW}⚠️ Save this password (shown once).${C_RESET} ${C_GRAY}Change: ${C_CYAN}passwd ${NEW_USER}${C_RESET}"
               else
                 echo -e "  ${C_YELLOW}⚠️ DiceWare failed, enter password manually:${C_RESET}"
                 PASS_MODE="2"
@@ -508,7 +510,7 @@ while true; do
             fi
             if [ "$PASS_MODE" != "1" ] || [ ! -f "$HOME/.config/eterna/config/auth/auth.sh" ]; then
               echo ""
-              echo -e "  ${C_GRAY}[i] Password input is masked with asterisks (*).${C_RESET}"
+              echo -e "  ${C_GRAY}ℹ Password input is masked with asterisks (*).${C_RESET}"
               echo ""
               _read_password_stars "  Enter password: " P1
               _read_password_stars "  Confirm password: " P2
@@ -548,9 +550,9 @@ while true; do
           echo ""
           echo -e "  ${C_GREEN}✔ User '$NEW_USER' is ready.${C_RESET}"
           if [ "$KEYS_COPIED" -eq 1 ]; then
-            echo -e "  ${C_YELLOW}[i] Provider keys migrated — proceed to verify login (option 4).${C_RESET}"
+            echo -e "  ${C_YELLOW}ℹ Provider keys migrated — proceed to verify login (option 4).${C_RESET}"
           else
-            echo -e "  ${C_YELLOW}[i] Next step: add your SSH key (option 3) or verify access (option 4).${C_RESET}"
+            echo -e "  ${C_YELLOW}ℹ Next step: add your SSH key (option 3) or verify access (option 4).${C_RESET}"
           fi
         else
           echo ""
@@ -562,6 +564,10 @@ while true; do
       clear
       echo ""
       echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 📥 IMPORT PUBLIC KEY FOR SSH LOGIN ${C_RESET}"
+      echo ""
+      echo -e "  ${C_GRAY}ℹ On your local machine (one key works across all nodes):${C_RESET}"
+      echo -e "    ${C_GRAY}If it exists:${C_RESET}   ${C_CYAN}cat ~/.ssh/id_ed25519.pub${C_RESET}"
+      echo -e "    ${C_GRAY}Create new:${C_RESET}     ${C_CYAN}ssh-keygen -t ed25519${C_RESET}"
       echo ""
       TARGET_USER="$USER"
       if [ "$USER" = "root" ]; then
@@ -578,7 +584,7 @@ while true; do
           else
             echo ""
             echo -e "  ${C_RED}❌ User '$INPUT_USER' not found.${C_RESET}"
-            echo -e "  ${C_GRAY}[i] Create it first in option [2] (Create sudo user).${C_RESET}"
+            echo -e "  ${C_GRAY}ℹ Create it first in option [2] (Create sudo user).${C_RESET}"
             TARGET_USER=""
           fi
         fi
@@ -595,7 +601,7 @@ while true; do
       echo -e "  ${C_GRAY}Target profile:${C_RESET} ${C_BOLD}$TARGET_USER ($TARGET_AUTH)${C_RESET}"
       echo ""
       echo -e "  ${C_GRAY}Select import method:${C_RESET}"
-      echo -e "  ${C_GREEN}1)${C_RESET} Paste public key (ssh-ed25519 / rsa)"
+      echo -e "  ${C_GREEN}1)${C_RESET} Paste key from local machine (ssh-ed25519 / rsa)"
       echo -e "  ${C_GREEN}2)${C_RESET} Import from .pub file on node (~/.ssh/id_ed25519.pub)"
       echo ""
       read -e -p "  Your choice [1/2]: " -r KEY_ADD_CHOICE
@@ -603,24 +609,20 @@ while true; do
       case "$KEY_ADD_CHOICE" in
         1)
           echo ""
-          echo -e "  ${C_GRAY}[i] On your local machine (one key works across all nodes):${C_RESET}"
-          echo -e "    ${C_GRAY}If it exists:${C_RESET}   ${C_CYAN}cat ~/.ssh/id_ed25519.pub${C_RESET}"
-          echo -e "    ${C_GRAY}Create new:${C_RESET}     ${C_CYAN}ssh-keygen -t ed25519${C_RESET}"
-          echo ""
           echo -e "  ${C_YELLOW}Paste public key string and press Enter:${C_RESET}"
           read -e -p "> " -r PUBKEY_STR
           PUBKEY_STR=$(echo "$PUBKEY_STR" | xargs)
           if [[ "$PUBKEY_STR" =~ ^(ssh-|ecdsa-|sk-) ]]; then
             if _priv grep -qF "$PUBKEY_STR" "$TARGET_AUTH" 2>/dev/null; then
               echo ""
-              echo -e "  ${C_YELLOW}[i] This key is already present in $TARGET_AUTH.${C_RESET}"
+              echo -e "  ${C_YELLOW}ℹ This key is already present in $TARGET_AUTH.${C_RESET}"
             else
               [ -s "$TARGET_AUTH" ] && [ -n "$(_priv tail -c1 "$TARGET_AUTH" 2>/dev/null)" ] && echo "" | _priv tee -a "$TARGET_AUTH" >/dev/null
               echo "$PUBKEY_STR" | _priv tee -a "$TARGET_AUTH" >/dev/null
               _priv chown "$TARGET_USER:$TARGET_USER" "$TARGET_AUTH" 2>/dev/null || true
               echo ""
               echo -e "  ${C_GREEN}✔ Public key added to $TARGET_AUTH${C_RESET}"
-              echo -e "  ${C_YELLOW}[i] Next step: verify access (option 4) before disabling passwords.${C_RESET}"
+              echo -e "  ${C_YELLOW}ℹ Next step: verify access (option 4) before disabling passwords.${C_RESET}"
             fi
           else
             echo ""
@@ -637,14 +639,14 @@ while true; do
             if [[ "$FILE_KEY" =~ ^(ssh-|ecdsa-|sk-) ]]; then
               if _priv grep -qF "$FILE_KEY" "$TARGET_AUTH" 2>/dev/null; then
                 echo ""
-                echo -e "  ${C_YELLOW}[i] Key from '$PUB_FILE' is already present in $TARGET_AUTH.${C_RESET}"
+                echo -e "  ${C_YELLOW}ℹ Key from '$PUB_FILE' is already present in $TARGET_AUTH.${C_RESET}"
               else
                 [ -s "$TARGET_AUTH" ] && [ -n "$(_priv tail -c1 "$TARGET_AUTH" 2>/dev/null)" ] && echo "" | _priv tee -a "$TARGET_AUTH" >/dev/null
                 echo "$FILE_KEY" | _priv tee -a "$TARGET_AUTH" >/dev/null
                 _priv chown "$TARGET_USER:$TARGET_USER" "$TARGET_AUTH" 2>/dev/null || true
                 echo ""
                 echo -e "  ${C_GREEN}✔ Public key from '$PUB_FILE' added to $TARGET_AUTH${C_RESET}"
-                echo -e "  ${C_YELLOW}[i] Next step: verify access (option 4) before disabling passwords.${C_RESET}"
+                echo -e "  ${C_YELLOW}ℹ Next step: verify access (option 4) before disabling passwords.${C_RESET}"
               fi
             else
               echo ""
@@ -742,7 +744,7 @@ while true; do
       TEST_USER=$(_get_sudo_user "<user>")
 
       echo ""
-      echo -e "  ${C_YELLOW}[i] SAFE VERIFICATION CHECKLIST (PREVENT LOCKOUT):${C_RESET}"
+      echo -e "  ${C_YELLOW}ℹ SAFE VERIFICATION CHECKLIST (PREVENT LOCKOUT):${C_RESET}"
       echo -e "    ${C_BOLD}1.${C_RESET} ${C_RED}DO NOT CLOSE${C_RESET} this terminal window."
       echo -e "    ${C_BOLD}2.${C_RESET} Open a ${C_BOLD}new terminal tab${C_RESET} on your local machine."
       echo -e "    ${C_BOLD}3.${C_RESET} Run test login:"
@@ -803,7 +805,7 @@ while true; do
         echo ""
         echo -e "  ${C_GREEN}✔ Direct root login completely prohibited (PermitRootLogin no).${C_RESET}"
       fi
-      echo -e "  ${C_YELLOW}[i] Select option [8] to verify syntax and restart SSH.${C_RESET}"
+      echo -e "  ${C_YELLOW}ℹ Select option [8] to verify syntax and restart SSH.${C_RESET}"
       ;;
     6)
       if ! command -v sshd &>/dev/null && [ ! -f /etc/ssh/sshd_config ]; then
@@ -843,7 +845,7 @@ while true; do
       set_ssh_param "KbdInteractiveAuthentication" "no"
       echo ""
       echo -e "  ${C_GREEN}✔ Password authentication disabled. Key-only access enforced.${C_RESET}"
-      echo -e "  ${C_YELLOW}[i] Select option [8] to verify syntax and restart SSH.${C_RESET}"
+      echo -e "  ${C_YELLOW}ℹ Select option [8] to verify syntax and restart SSH.${C_RESET}"
       ;;
     7)
       clear
@@ -881,7 +883,7 @@ EOF
           fi
         fi
         echo ""
-        echo -e "  ${C_YELLOW}[i] Select option [8] to verify syntax and apply the new port.${C_RESET}"
+        echo -e "  ${C_YELLOW}ℹ Select option [8] to verify syntax and apply the new port.${C_RESET}"
       else
         echo ""
         echo -e "  ${C_RED}❌ Error: Invalid port number (1..65535).${C_RESET}"
@@ -917,13 +919,13 @@ EOF
           TEST_USER=$(_get_sudo_user "<user>")
           echo ""
           echo -e "  ${C_GREEN}✔ SSH service restarted.${C_RESET}"
-          echo -e "  ${C_GRAY}[i] Active SSH connection remains uninterrupted.${C_RESET}"
+          echo -e "  ${C_GRAY}ℹ Active SSH connection remains uninterrupted.${C_RESET}"
           echo ""
           echo -e "  ${C_YELLOW}⚠️ IMPORTANT: Do not close this session! Test login in a new tab:${C_RESET}"
           echo -e "     ${C_CYAN}ssh -p $ACTIVE_PORT $TEST_USER@$NODE_IP${C_RESET}"
           echo -e "  ${C_YELLOW}⚠️ Save this command — access requires the new port and username.${C_RESET}"
           if [ "$ACTIVE_PORT" != "22" ]; then
-            echo -e "  ${C_GRAY}[i] If your cloud provider has an external firewall, open port $ACTIVE_PORT/tcp there too.${C_RESET}"
+            echo -e "  ${C_GRAY}ℹ If your cloud provider has an external firewall, open port $ACTIVE_PORT/tcp there too.${C_RESET}"
           fi
           echo -e "  ${C_GRAY}Close this session only after confirming key login works.${C_RESET}"
         else
@@ -939,7 +941,7 @@ EOF
       echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🔄 AUTOMATED SECURITY UPDATES (APT) ${C_RESET}"
       echo ""
       if ! command -v apt-get &>/dev/null; then
-        echo -e "  ${C_YELLOW}[i] Supported on Debian / Ubuntu only.${C_RESET}"
+        echo -e "  ${C_YELLOW}ℹ Supported on Debian / Ubuntu only.${C_RESET}"
       else
         echo -e "  ${C_GRAY}Current mode:${C_RESET} $ST_UPD"
         echo ""
@@ -988,11 +990,11 @@ EOF
           3)
             if ! command -v unattended-upgrade &>/dev/null; then
               echo ""
-              echo -e "  ${C_YELLOW}[i] unattended-upgrades package is not installed.${C_RESET}"
+              echo -e "  ${C_YELLOW}ℹ unattended-upgrades package is not installed.${C_RESET}"
             else
               clear
               echo -e "  ${C_CYAN}Running: unattended-upgrade --dry-run --debug${C_RESET}"
-              echo -e "  ${C_GRAY}[i] Inspecting candidate security updates...${C_RESET}"
+              echo -e "  ${C_GRAY}ℹ Inspecting candidate security updates...${C_RESET}"
               echo ""
               _priv unattended-upgrade --dry-run --debug
             fi
