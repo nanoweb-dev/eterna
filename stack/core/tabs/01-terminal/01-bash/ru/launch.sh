@@ -598,18 +598,19 @@ while true; do
       _priv touch "$TARGET_AUTH" && _priv chmod 600 "$TARGET_AUTH"
       _priv chown -R "$TARGET_USER:$TARGET_USER" "$TARGET_HOME/.ssh" 2>/dev/null || true
 
+      echo ""
       echo -e "  ${C_GRAY}Целевой профиль:${C_RESET} ${C_BOLD}$TARGET_USER ($TARGET_AUTH)${C_RESET}"
       echo ""
       echo -e "  ${C_GRAY}Выберите способ добавления:${C_RESET}"
-      echo -e "  ${C_GREEN}1)${C_RESET} Вставить ключ с локальной машины (ssh-ed25519 / rsa)"
-      echo -e "  ${C_GREEN}2)${C_RESET} Импорт из файла .pub на ноде (~/.ssh/id_ed25519.pub)"
+      echo -e "  ${C_GREEN}1)${C_RESET} Вставить ключ с локальной машины ${C_GRAY}(ssh-ed25519 / rsa)${C_RESET}"
+      echo -e "  ${C_GREEN}2)${C_RESET} Импорт из файла .pub на ноде ${C_GRAY}(~/.ssh/id_ed25519.pub)${C_RESET}"
       echo ""
       read -e -p "  Ваш выбор [1/2]: " -r KEY_ADD_CHOICE
 
       case "$KEY_ADD_CHOICE" in
         1)
           echo ""
-          echo -e "  ${C_YELLOW}Вставьте строку публичного ключа и нажмите Enter:${C_RESET}"
+          echo -e "  ${C_YELLOW}Вставьте строку публичного ключа ${C_GRAY}(ssh-ed25519 AAAA...)${C_YELLOW} и нажмите Enter:${C_RESET}"
           read -e -p "> " -r PUBKEY_STR
           PUBKEY_STR=$(echo "$PUBKEY_STR" | xargs)
           if [[ "$PUBKEY_STR" =~ ^(ssh-|ecdsa-|sk-) ]]; then
@@ -946,9 +947,9 @@ EOF
         echo -e "  ${C_GRAY}Текущий режим:${C_RESET} $ST_UPD"
         echo ""
         echo -e "${C_YELLOW}Выберите режим обновлений:${C_RESET}"
-        echo -e "  ${C_GREEN}1)${C_RESET} Только важные (без перезагрузки ноды)"
-        echo -e "  ${C_GREEN}2)${C_RESET} Отключить (полностью ручной режим)"
-        echo -e "  ${C_GREEN}3)${C_RESET} Тестовый запуск (dry-run)"
+        echo -e "  ${C_GREEN}1)${C_RESET} Только важные ${C_GRAY}(без перезагрузки ноды)${C_RESET}"
+        echo -e "  ${C_GREEN}2)${C_RESET} Отключить ${C_GRAY}(полностью ручной режим)${C_RESET}"
+        echo -e "  ${C_GREEN}3)${C_RESET} Тестовый запуск ${C_GRAY}(dry-run)${C_RESET}"
         echo ""
         read -e -p "Ваш выбор [1-3]: " -r UPD_CHOICE
 

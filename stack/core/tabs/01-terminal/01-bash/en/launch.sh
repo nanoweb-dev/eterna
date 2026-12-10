@@ -598,18 +598,19 @@ while true; do
       _priv touch "$TARGET_AUTH" && _priv chmod 600 "$TARGET_AUTH"
       _priv chown -R "$TARGET_USER:$TARGET_USER" "$TARGET_HOME/.ssh" 2>/dev/null || true
 
+      echo ""
       echo -e "  ${C_GRAY}Target profile:${C_RESET} ${C_BOLD}$TARGET_USER ($TARGET_AUTH)${C_RESET}"
       echo ""
       echo -e "  ${C_GRAY}Select import method:${C_RESET}"
-      echo -e "  ${C_GREEN}1)${C_RESET} Paste key from local machine (ssh-ed25519 / rsa)"
-      echo -e "  ${C_GREEN}2)${C_RESET} Import from .pub file on node (~/.ssh/id_ed25519.pub)"
+      echo -e "  ${C_GREEN}1)${C_RESET} Paste key from local machine ${C_GRAY}(ssh-ed25519 / rsa)${C_RESET}"
+      echo -e "  ${C_GREEN}2)${C_RESET} Import from .pub file on node ${C_GRAY}(~/.ssh/id_ed25519.pub)${C_RESET}"
       echo ""
       read -e -p "  Your choice [1/2]: " -r KEY_ADD_CHOICE
 
       case "$KEY_ADD_CHOICE" in
         1)
           echo ""
-          echo -e "  ${C_YELLOW}Paste public key string and press Enter:${C_RESET}"
+          echo -e "  ${C_YELLOW}Paste public key string ${C_GRAY}(ssh-ed25519 AAAA...)${C_YELLOW} and press Enter:${C_RESET}"
           read -e -p "> " -r PUBKEY_STR
           PUBKEY_STR=$(echo "$PUBKEY_STR" | xargs)
           if [[ "$PUBKEY_STR" =~ ^(ssh-|ecdsa-|sk-) ]]; then
@@ -946,8 +947,8 @@ EOF
         echo -e "  ${C_GRAY}Current mode:${C_RESET} $ST_UPD"
         echo ""
         echo -e "${C_YELLOW}Select update policy:${C_RESET}"
-        echo -e "  ${C_GREEN}1)${C_RESET} Critical only (no node reboot)"
-        echo -e "  ${C_GREEN}2)${C_RESET} Disable (manual apt mode)"
+        echo -e "  ${C_GREEN}1)${C_RESET} Critical only ${C_GRAY}(no node reboot)${C_RESET}"
+        echo -e "  ${C_GREEN}2)${C_RESET} Disable ${C_GRAY}(manual apt mode)${C_RESET}"
         echo -e "  ${C_GREEN}3)${C_RESET} Test dry-run"
         echo ""
         read -e -p "Your choice [1-3]: " -r UPD_CHOICE

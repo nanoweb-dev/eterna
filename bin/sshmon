@@ -36,6 +36,7 @@ for _t in "$BASE_DIR/config/theme.sh" "$HOME/.config/eterna/config/theme.sh"; do
 done
 
 MODE="overview"
+HISTORY_MODE="all"
 RUN_ONCE=0
 REFRESH_SEC=10
 
@@ -71,9 +72,30 @@ _get_ssh_ports() {
   echo "${ports:-22}"
 }
 
+# Return last start/restart timestamp of ssh/sshd service (systemd)
+_get_ssh_restart_ts() {
+  local ts="" u
+  command -v systemctl >/dev/null 2>&1 || return 1
+  for u in ssh sshd; do
+    ts=$(systemctl show -p ActiveEnterTimestamp --value "$u" 2>/dev/null || true)
+    if [ -n "$ts" ] && [ "$ts" != "n/a" ]; then
+      echo "$ts"
+      return 0
+    fi
+  done
+  return 1
+}
+
 # Collect recent SSH daemon log lines (journald first, then auth.log / secure)
 _read_ssh_logs() {
   if command -v journalctl >/dev/null 2>&1 && systemctl is-active --quiet systemd-journald 2>/dev/null; then
+    if [ "$HISTORY_MODE" = "since" ]; then
+      local since_ts
+      since_ts=$(_get_ssh_restart_ts || true)
+      if [ -n "$since_ts" ]; then
+        journalctl -u ssh -u sshd --since "$since_ts" -n 500 --no-pager -o short 2>/dev/null && return 0
+      fi
+    fi
     journalctl -u ssh -u sshd -n 500 --no-pager -o short 2>/dev/null && return 0
   fi
   local logf
@@ -233,6 +255,15 @@ _build_frame() {
 
   echo ""
   echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🛡️ SSH MONITOR ${C_RESET}  ${C_GRAY}$(date '+%H:%M:%S')  port: [${ports}]  refresh: ${REFRESH_SEC}s  mode:${C_RESET} ${mode_lbl}"
+  local has_hint=0
+  if [ "$ports" != "22" ] && command -v journalctl >/dev/null 2>&1; then
+    has_hint=1
+    if [ "$HISTORY_MODE" = "since" ]; then
+      echo -e "  ${C_GRAY}ℹ Filtered since last SSH restart. Press [h] for full history.${C_RESET}"
+    else
+      echo -e "  ${C_GRAY}ℹ Showing all history (incl. old port 22). Press [h] for since-restart.${C_RESET}"
+    fi
+  fi
   echo ""
 
   body_top=""
@@ -242,7 +273,7 @@ _build_frame() {
   fi
 
   term_h=$(tput lines 2>/dev/null || echo 36)
-  top_lines=14
+  top_lines=$((14 + has_hint))
   [ -n "$body_top" ] && top_lines=$(( top_lines + $(printf '%s\n' "$body_top" | wc -l) + 1 ))
   ev_budget=$(( term_h - top_lines - 3 ))
   [ "$ev_budget" -lt 6 ] && ev_budget=6
@@ -250,7 +281,9 @@ _build_frame() {
   _render_logs "$logs" "$ev_budget"
   echo ""
   if [ "$RUN_ONCE" -eq 0 ]; then
-    echo -e "  ${C_GRAY}[f] Failed only  [r] Refresh  [q] Quit${C_RESET}"
+    local h_lbl="Since restart"
+    [ "$HISTORY_MODE" = "since" ] && h_lbl="Full history"
+    echo -e "  ${C_GRAY}[f] Failed only  [h] ${h_lbl}  [r] Refresh  [q] Quit${C_RESET}"
   fi
 }
 
@@ -270,6 +303,9 @@ while true; do
     q|Q) break ;;
     f|F)
       [ "$MODE" = "overview" ] && MODE="failed" || MODE="overview"
+      ;;
+    h|H)
+      [ "$HISTORY_MODE" = "all" ] && HISTORY_MODE="since" || HISTORY_MODE="all"
       ;;
     r|R) ;;
   esac
