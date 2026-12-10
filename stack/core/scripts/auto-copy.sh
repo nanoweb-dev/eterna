@@ -4,6 +4,8 @@
 # Invoked on mouse selection release (MouseDragEnd1Pane/MouseDragEnd1Border) for copy,
 # and right mouse click (MouseDown3Pane) for paste across Wayland, X11, macOS, and WSL.
 
+[ -d "$HOME/.local/bin" ] && export PATH="$HOME/.local/bin:$PATH"
+
 # 1. Paste (RMB / MouseDown3Pane)
 if [ "$1" = "paste" ]; then
     PANE_ID="${2:-%1}"

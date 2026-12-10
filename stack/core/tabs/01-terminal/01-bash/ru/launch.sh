@@ -15,6 +15,28 @@ _reset_tty() {
   printf '\033[?1000l\033[?1002l\033[?1003l\033[?1006l\033[?25h' 2>/dev/null
 }
 
+# Read password from terminal displaying '*' for each character
+_read_password_stars() {
+  local prompt="$1" out_var="$2"
+  local pass="" ch=""
+  printf '%s' "$prompt"
+  while IFS= read -r -s -n1 ch; do
+    if [ -z "$ch" ]; then
+      break
+    elif [[ "$ch" == $'\x7f' || "$ch" == $'\x08' ]]; then
+      if [ -n "$pass" ]; then
+        pass="${pass%?}"
+        printf '\b \b'
+      fi
+    else
+      pass+="$ch"
+      printf '*'
+    fi
+  done
+  printf '\n'
+  printf -v "$out_var" '%s' "$pass"
+}
+
 trap '_reset_tty; exec bash "$0"' SIGINT
 trap '' SIGTSTP
 
@@ -414,6 +436,8 @@ while true; do
         [[ "$CREATE_EXTRA" != "y" && "$CREATE_EXTRA" != "Y" ]] && continue
         echo ""
       fi
+      echo -e "  ${C_GRAY}ℹ Любое имя (admin, ops, atlas, своё — уникальное безопаснее).${C_RESET}"
+      echo ""
       read -e -p "  Имя нового пользователя [по умолчанию: admin]: " -r NEW_USER
       NEW_USER="${NEW_USER:-admin}"
       if [[ ! "$NEW_USER" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]]; then
@@ -449,9 +473,51 @@ while true; do
           echo ""
           echo -e "  ${C_GREEN}✔ Пользователь '$NEW_USER' создан и добавлен в группу $SUDO_GRP.${C_RESET}"
           echo ""
-          read -e -p "  Задать пароль для '$NEW_USER' (нужен для sudo)? [Y/n]: " -r SET_PASS
-          if [[ "$SET_PASS" != "n" && "$SET_PASS" != "N" ]]; then
-            _priv passwd "$NEW_USER"
+          while true; do
+            read -e -p "  Задать пароль для '$NEW_USER' (нужен для sudo)? [Y/n]: " -r SET_PASS
+            case "$SET_PASS" in
+              ""|y|Y|yes|YES) SET_PASS="y"; break ;;
+              n|N|no|NO) SET_PASS="n"; break ;;
+              *) echo -e "  ${C_GRAY}Введите y (да) или n (нет).${C_RESET}" ;;
+            esac
+          done
+          if [ "$SET_PASS" = "y" ]; then
+            echo -e "  1) Сгенерировать DiceWare ${C_GRAY}(по умолчанию)${C_RESET}"
+            echo -e "  2) Ввести вручную"
+            read -e -p "  Способ [1/2]: " -r PASS_MODE
+            if [ "${PASS_MODE:-1}" = "1" ] && [ -f "$HOME/.config/eterna/config/auth/auth.sh" ]; then
+              DICE_PASS=$(bash -c 'source "$HOME/.config/eterna/config/auth/auth.sh" >/dev/null 2>&1 && auth_generate')
+              if [ -n "$DICE_PASS" ] && printf '%s:%s\n' "$NEW_USER" "$DICE_PASS" | _priv chpasswd 2>/dev/null; then
+                echo ""
+                echo -e "  ${C_VIOLET}🔑${C_RESET} Пароль для ${C_BOLD}${NEW_USER}${C_RESET}"
+                echo ""
+                echo -e "    ${C_GRAY}Username:${C_RESET}    ${C_BOLD}${NEW_USER}${C_RESET}"
+                echo -e "    ${C_GRAY}Passphrase:${C_RESET}  ${C_CYAN}${C_BOLD}${DICE_PASS}${C_RESET}"
+                echo ""
+                echo -e "  ${C_GRAY}🛡️ DiceWare: 4 слова (~52 бит энтропии). Надёжно и стойко.${C_RESET}"
+                echo -e "  ${C_GRAY}Сохраните — на диске не хранится. Смена: ${C_BOLD}passwd ${NEW_USER}${C_RESET}"
+              else
+                echo -e "  ${C_YELLOW}⚠️ Не удалось применить DiceWare, введите вручную:${C_RESET}"
+                PASS_MODE="2"
+              fi
+            fi
+            if [ "${PASS_MODE:-1}" != "1" ] || [ ! -f "$HOME/.config/eterna/config/auth/auth.sh" ]; then
+              echo ""
+              echo -e "  ${C_GRAY}ℹ Пароль скрыт звёздочками (*).${C_RESET}"
+              echo ""
+              _read_password_stars "  Введите пароль: " P1
+              _read_password_stars "  Повторите пароль: " P2
+              if [ -z "$P1" ]; then
+                echo -e "  ${C_RED}❌ Пароль не может быть пустым.${C_RESET}"
+              elif [ "$P1" != "$P2" ]; then
+                echo -e "  ${C_RED}❌ Пароли не совпадают.${C_RESET}"
+              elif printf '%s:%s\n' "$NEW_USER" "$P1" | _priv chpasswd 2>/dev/null; then
+                echo -e "  ${C_GREEN}✔ Пароль для '$NEW_USER' установлен.${C_RESET}"
+              else
+                echo -e "  ${C_RED}❌ Не удалось установить пароль.${C_RESET}"
+              fi
+              unset P1 P2
+            fi
           else
             echo -e "  ${C_YELLOW}⚠️ Без пароля команды sudo не сработают (если не настроен NOPASSWD).${C_RESET}"
           fi
@@ -494,12 +560,19 @@ while true; do
       echo ""
       echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 📥 ДОБАВЛЕНИЕ ПУБЛИЧНОГО КЛЮЧА ДЛЯ ВХОДА ${C_RESET}"
       echo ""
+      echo -e "  ${C_GRAY}ℹ На локальной машине (не на ноде) получите .pub-ключ:${C_RESET}"
+      echo -e "    ${C_BOLD}ssh-keygen -t ed25519 && cat ~/.ssh/id_ed25519.pub${C_RESET}"
+      echo -e "  ${C_GRAY}Скопируйте строку (ssh-ed25519 ...) и вставьте ниже.${C_RESET}"
+      echo ""
       TARGET_USER="$USER"
       if [ "$USER" = "root" ]; then
-        REAL_USERS=$(awk -F: '$3 >= 1000 && $3 < 60000 && $1 != "nobody" {print $1}' /etc/passwd | tr '\n' ' ')
+        REAL_USERS=$(awk -F: '$3 >= 1000 && $3 < 60000 && $1 != "nobody" {print $1}' /etc/passwd | tr '\n' ' ' | sed 's/ $//')
         if [ -n "$REAL_USERS" ]; then
-          echo -e "  ${C_GRAY}Обнаружены пользователи системы: ${C_BOLD}$REAL_USERS${C_RESET}"
-          read -e -p "  Для какого пользователя добавить ключ? [по умолчанию: $USER]: " -r INPUT_USER
+          DEFAULT_USER="${REAL_USERS%% *}"
+          TARGET_USER="$DEFAULT_USER"
+          PROFILES_CSV="root, ${REAL_USERS// /, }"
+          echo -e "  ${C_GRAY}Доступные профили: ${C_BOLD}${PROFILES_CSV}${C_RESET}"
+          read -e -p "  Для какого пользователя добавить ключ? [по умолчанию: $DEFAULT_USER]: " -r INPUT_USER
           [ -n "$INPUT_USER" ] && id "$INPUT_USER" &>/dev/null && TARGET_USER="$INPUT_USER"
         fi
       fi
@@ -514,7 +587,7 @@ while true; do
       echo -e "  ${C_GRAY}Целевой профиль:${C_RESET} ${C_BOLD}$TARGET_USER ($TARGET_AUTH)${C_RESET}"
       echo ""
       echo -e "  ${C_GRAY}Выберите способ добавления:${C_RESET}"
-      echo -e "  ${C_GREEN}1)${C_RESET} Вставить строку публичного ключа (ssh-ed25519 / ecdsa / rsa)"
+      echo -e "  ${C_GREEN}1)${C_RESET} Вставить ключ с локальной машины (ssh-ed25519 / rsa)"
       echo -e "  ${C_GREEN}2)${C_RESET} Добавить из существующего файла .pub (~/.ssh/id_ed25519.pub)"
       echo ""
       read -e -p "  Ваш выбор [1/2]: " -r KEY_ADD_CHOICE

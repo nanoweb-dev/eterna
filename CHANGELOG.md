@@ -5,6 +5,23 @@ All notable changes to the ETERNA project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Calendar Versioning (CalVer)](https://calver.org/) (`vYY.MM.PATCH`).
 
+<!--
+AGENT INSTRUCTIONS — STRICT CHANGELOG POLICY:
+- Log ONLY major user-facing features, security updates (### Security), and critical architectural fixes.
+- STRICTLY FORBIDDEN: UI/visual tweaks, fonts, spacing, alignment, badge colors, prompt wording, cosmetic edits, or minor internal scripts.
+- Format: strictly 1 concise high-level line per entry, zero implementation details.
+- Maintain in-flight changes under ## [Unreleased] before release freeze.
+-->
+
+## [Unreleased]
+
+### Added
+- Unattended `--silent` installer flag for zero-prompt core/minimal deployments.
+- DiceWare passphrase generation option for new sudo users in the node setup wizard.
+
+### Fixed
+- Prepend `~/.local/bin` to `PATH` across installer and pane scripts so bundled `tmux` overrides older host versions.
+
 ## [v26.12.1] - 2026-12-06
 
 ### Changed
@@ -13,8 +30,7 @@ and this project adheres to [Calendar Versioning (CalVer)](https://calver.org/) 
 ### Fixed
 - System-wide `/usr/local/bin/eterna` symlink for immediate CLI availability after installation.
 - Always link bundled static `tmux` runtime and fix multi-pane splits across `tmux 3.4+`.
-- Reordered `eterna-web` SSL/passphrase flow and enforced `Consolas` font stack for web rendering.
-- Fixed wide-glyph title badge alignment across split panes.
+- Reordered `eterna-web` SSL/passphrase flow.
 
 ## [v26.12.0] - 2026-12-02
 

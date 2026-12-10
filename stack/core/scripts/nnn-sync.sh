@@ -5,6 +5,7 @@
 # FIFO path + ownership self-heal (shared with wrappers/nnn_launcher.sh)
 . "$(dirname "${BASH_SOURCE[0]}")/nnn-fifo.sh"
 . "$(dirname "${BASH_SOURCE[0]}")/nnn-parse.sh"
+[ -d "$HOME/.local/bin" ] && export PATH="$HOME/.local/bin:$PATH"
 
 # Fresh FIFO on every session start — drop stale buffered data
 rm -f "$FIFO_PATH" 2>/dev/null || true
@@ -49,7 +50,7 @@ while true; do
             (
                 sleep 0.3
                 escaped_dir=$(printf %q "$dir")
-                tmux send-keys -t user_env:1.0 C-u " cd $escaped_dir" C-m
+                tmux send-keys -t user_env:1.0 C-u " cd $escaped_dir" C-m 2>/dev/null || true
             ) &
             LAST_CMD_PID=$!
             # Suppress bash "Killed" job notice in logs

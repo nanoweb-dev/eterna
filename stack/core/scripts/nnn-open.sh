@@ -13,6 +13,7 @@ WAS_ACTIVE="$4"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$SCRIPT_DIR/nnn-parse.sh"
+[ -d "$HOME/.local/bin" ] && export PATH="$HOME/.local/bin:$PATH"
 
 forward_key() {
     [ "$KEY" = "Mouse" ] || [ "$KEY" = "Back" ] || [ "$KEY" = "LMB" ] && exit 0

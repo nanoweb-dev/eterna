@@ -202,7 +202,7 @@ tmux split-window -t $SESSION -h -l 50%
 
 # Bottom-left: nnn
 tmux select-pane -t $SESSION -L
-tmux send-keys -t $SESSION "bash $STACK_DIR/scripts/nnn-sync.sh &" C-m
+tmux send-keys -t $SESSION "bash $STACK_DIR/scripts/nnn-sync.sh >/dev/null 2>&1 &" C-m
 tmux send-keys -t $SESSION "clear" C-m
 _launch_frame "$TAB/02-main/03-nnn" "$(_pane_title 02-main/03-nnn)"
 

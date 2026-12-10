@@ -2,6 +2,14 @@
 # Sourced on interactive shell startup to integrate host commands with ETERNA tmux panels.
 # Redirects direct invocations of micro, btop, and nnn directly to their active tmux panes.
 
+# Prepend ~/.local/bin so bundled binaries (e.g. tmux) override older host packages
+if [ -d "$HOME/.local/bin" ]; then
+  case ":$PATH:" in
+    "$HOME/.local/bin:"*) ;;
+    *) export PATH="$HOME/.local/bin:$PATH" ;;
+  esac
+fi
+
 # Prevent accidental Ctrl+D from exiting interactive shells and collapsing tmux layouts
 set -o ignoreeof 2>/dev/null || true
 export IGNOREEOF=1000

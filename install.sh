@@ -180,6 +180,7 @@ check_environment() {
 # 2. FLAG PARSING
 OPT_MINIMAL=0          # base system + vendor-core only (-min / --minimal)
 OPT_YES=0              # assume "yes" for optional-stack prompts
+OPT_SILENT=0           # unattended core/minimal install (--no=optional --lang=en -y)
 OPT_UPDATE=0           # in-place update mode (silent, preserves user data/settings)
 OPT_DEV=0              # install/update from master HEAD instead of latest release tag
 OPT_REF=""             # explicit release tag override (--ref=TAG)
@@ -205,6 +206,7 @@ Options:
   (none)              Full install: system + vendor (core+extra) + all lazy packages
   --update            In-place update: zero prompts, preserves user data (notes, auth, certs, settings)
   --dev               Install early experimental build from master instead of latest release
+  --silent            Unattended install: zero prompts, English UI, skips optional stack
   -min, --minimal     Base system + vendor-core only (lazy tools via Lazy i-menu)
   -w, --with=LIST     Install now without prompts, comma-separated:
                         git, docker, k8s, crowdsec, fail2ban, ufw-hardening,
@@ -314,6 +316,7 @@ parse_flags() {
         case "$1" in
             --update)        OPT_UPDATE=1; OPT_YES=1 ;;
             --dev)           OPT_DEV=1 ;;
+            --silent)        OPT_SILENT=1 ;;
             --ref=*)         OPT_REF="${1#--ref=}" ;;
             --ref:*)         OPT_REF="${1#--ref:}" ;;
             --ref)           flag_need_value "$@"; OPT_REF="$2"; shift ;;
@@ -357,6 +360,14 @@ parse_flags() {
     if [ "$OPT_SKIP_STACKS" -eq 1 ] && opt_forced "k8s"; then
         flag_error "--no=k8s conflicts with k8s in --with=LIST"
     fi
+    if [ "$OPT_SILENT" -eq 1 ]; then
+        OPT_YES=1
+        [ -z "$OPT_LANG" ] && OPT_LANG="en"
+        if [ ${#OPT_INSTALL_OPTIONAL[@]} -eq 0 ]; then
+            OPT_SKIP_OPTIONAL=1
+            OPT_SKIP_STACKS=1
+        fi
+    fi
     return 0
 }
 
@@ -399,6 +410,39 @@ check_existing_installation() {
     exit 1
 }
 
+# Download and extract source tarball with clear network/HTTP vs archive error reporting.
+_fetch_and_extract_tarball() {
+    local url="$1" dest_dir="$2" tar_path="$3" strict="${4:-1}"
+    local err_file="$TMP_DIR/curl_err.log" http_code="" rc=0
+    http_code=$(curl -fsSL -w '%{http_code}' "${CURL_RETRY_OPTS[@]}" "$url" -o "$tar_path" 2>"$err_file") || rc=$?
+    if [ "$rc" -ne 0 ]; then
+        local err_msg
+        err_msg=$(cat "$err_file" 2>/dev/null || true)
+        rm -f "$err_file"
+        if [ "$strict" -eq 1 ]; then
+            case "$http_code" in
+                502|503|504)
+                    echo "Error: upstream/GitHub is temporarily unavailable (HTTP $http_code). Retry later." >&2 ;;
+                404)
+                    echo "Error: source archive not found (HTTP 404): $url" >&2 ;;
+                *)
+                    echo "Error: network/download failed (${err_msg:-curl exit $rc}): $url" >&2 ;;
+            esac
+            exit 1
+        fi
+        return 1
+    fi
+    rm -f "$err_file"
+    if ! tar -xzf "$tar_path" -C "$dest_dir" --strip-components=1 2>/dev/null; then
+        if [ "$strict" -eq 1 ]; then
+            echo "Error: downloaded source archive is corrupted or incomplete ($url)." >&2
+            exit 1
+        fi
+        return 1
+    fi
+    return 0
+}
+
 # 3. SOURCE & MANIFEST
 # WHY: Remote runs (curl | bash) and `eterna update` must install the latest
 # release tag by default rather than pulling unreleased commits from master.
@@ -437,11 +481,7 @@ prepare_source() {
     fi
 
     mkdir -p "$TMP_DIR/repo"
-    if ! curl -fsSL "${CURL_RETRY_OPTS[@]}" "$tarball_url" -o "$TMP_DIR/repo.tar.gz" 2>/dev/null \
-        || ! tar -xzf "$TMP_DIR/repo.tar.gz" -C "$TMP_DIR/repo" --strip-components=1 2>/dev/null; then
-        echo "Error: failed to download source archive ($tarball_url)." >&2
-        exit 1
-    fi
+    _fetch_and_extract_tarball "$tarball_url" "$TMP_DIR/repo" "$TMP_DIR/repo.tar.gz" 1
     SOURCE_DIR="$TMP_DIR/repo"
 
     if [ -f "$SOURCE_DIR/config/themes/default/theme.sh" ]; then
@@ -647,14 +687,17 @@ vendor_fetch_bundle() {
 # Marker keeps uninstall.sh able to remove exactly this line.
 vendor_path_hook() {
     local rc hook
-    hook="case \"\$PATH\" in *\"$ETERNA_LOCAL_BIN\"*) ;; *) export PATH=\"\$PATH:$ETERNA_LOCAL_BIN\" ;; esac  # ETERNA: vendor PATH"
+    hook="case \":\$PATH:\" in \"$ETERNA_LOCAL_BIN:\"*) ;; *) export PATH=\"$ETERNA_LOCAL_BIN:\$PATH\" ;; esac  # ETERNA: vendor PATH"
     for rc in "$HOME/.bashrc" "$HOME/.zshrc"; do
         [ -f "$rc" ] || continue
-        grep -qF "ETERNA: vendor PATH" "$rc" 2>/dev/null || printf '%s\n' "$hook" >> "$rc"
+        if grep -qF "ETERNA: vendor PATH" "$rc" 2>/dev/null; then
+            sed -i '/ETERNA: vendor PATH/d' "$rc" 2>/dev/null || true
+        fi
+        printf '%s\n' "$hook" >> "$rc"
     done
     case ":$PATH:" in
-        *":$ETERNA_LOCAL_BIN:"*) ;;
-        *) export PATH="$PATH:$ETERNA_LOCAL_BIN" ;;
+        "$ETERNA_LOCAL_BIN:"*) ;;
+        *) export PATH="$ETERNA_LOCAL_BIN:$PATH" ;;
     esac
     return 0
 }
@@ -1287,6 +1330,7 @@ read_choice() {
 # Usage: ask_slide <title> <action> <gray description>
 ask_slide() {
     local title="$1" action="$2" desc="$3"
+    [ "$OPT_SILENT" -eq 1 ] && return 1
     [ "$OPT_YES" -eq 1 ] && return 0
     ! has_tty && return 1
     slide_start
@@ -1428,8 +1472,7 @@ copy_program_files() {
         # to ensure user/*, auth.env, ssl/ remain untouched.
         local tmp_unpack="$TMP_DIR/repo_unpack"
         mkdir -p "$tmp_unpack"
-        if curl -fsSL "${CURL_RETRY_OPTS[@]}" "$ETERNA_REPO_TARBALL_URL" -o "$tmp_unpack/repo.tar.gz" 2>/dev/null \
-            && tar -xzf "$tmp_unpack/repo.tar.gz" -C "$tmp_unpack" --strip-components=1 2>/dev/null; then
+        if _fetch_and_extract_tarball "$ETERNA_REPO_TARBALL_URL" "$tmp_unpack" "$tmp_unpack/repo.tar.gz" 0; then
             _sync_program_tree "$tmp_unpack" "$target_dir"
         fi
         rm -rf "$tmp_unpack"

@@ -10,6 +10,7 @@
 PANE_ID="$1"
 REL_X="$2"
 REL_Y="$3"
+[ -d "$HOME/.local/bin" ] && export PATH="$HOME/.local/bin:$PATH"
 
 STACK_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 . "$STACK_DIR/scripts/nnn-parse.sh"

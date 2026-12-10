@@ -44,7 +44,7 @@
 
 ## 💻 Системные требования
 
-- **ОС:** Linux — Ubuntu/Debian *(в планах: AlmaLinux/Rocky/Fedora)*
+- **ОС:** Linux — Ubuntu/Debian *(в планах: Alma/Rocky/Fedora)*
 - **Архитектура:** `x86_64` *(в планах: `ARM64`)*
 - **Клиент:** Любой SSH-терминал · Chromium/Safari для PWA-режима
 - **Дисплей:** От `1280x720` (16:9)

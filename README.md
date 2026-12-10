@@ -44,7 +44,7 @@ The best console tools in a single, perfectly organized workspace. Entry points:
 
 ## 💻 System Requirements
 
-- **OS:** Linux — Ubuntu/Debian *(planned: AlmaLinux/Rocky/Fedora)*
+- **OS:** Linux — Ubuntu/Debian *(planned: Alma/Rocky/Fedora)*
 - **Architecture:** `x86_64` *(planned: `ARM64`)*
 - **Client:** Any SSH terminal · Chromium/Safari for PWA mode
 - **Display:** Minimum `1280x720` (16:9)

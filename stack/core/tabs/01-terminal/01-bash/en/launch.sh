@@ -15,6 +15,28 @@ _reset_tty() {
   printf '\033[?1000l\033[?1002l\033[?1003l\033[?1006l\033[?25h' 2>/dev/null
 }
 
+# Read password from terminal displaying '*' for each character
+_read_password_stars() {
+  local prompt="$1" out_var="$2"
+  local pass="" ch=""
+  printf '%s' "$prompt"
+  while IFS= read -r -s -n1 ch; do
+    if [ -z "$ch" ]; then
+      break
+    elif [[ "$ch" == $'\x7f' || "$ch" == $'\x08' ]]; then
+      if [ -n "$pass" ]; then
+        pass="${pass%?}"
+        printf '\b \b'
+      fi
+    else
+      pass+="$ch"
+      printf '*'
+    fi
+  done
+  printf '\n'
+  printf -v "$out_var" '%s' "$pass"
+}
+
 trap '_reset_tty; exec bash "$0"' SIGINT
 trap '' SIGTSTP
 
@@ -414,6 +436,8 @@ while true; do
         [[ "$CREATE_EXTRA" != "y" && "$CREATE_EXTRA" != "Y" ]] && continue
         echo ""
       fi
+      echo -e "  ${C_GRAY}ℹ Any name (admin, ops, atlas, custom — unique is safer).${C_RESET}"
+      echo ""
       read -e -p "  New username [default: admin]: " -r NEW_USER
       NEW_USER="${NEW_USER:-admin}"
       if [[ ! "$NEW_USER" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]]; then
@@ -449,9 +473,51 @@ while true; do
           echo ""
           echo -e "  ${C_GREEN}✔ User '$NEW_USER' created and added to $SUDO_GRP group.${C_RESET}"
           echo ""
-          read -e -p "  Set password for '$NEW_USER' (required for sudo)? [Y/n]: " -r SET_PASS
-          if [[ "$SET_PASS" != "n" && "$SET_PASS" != "N" ]]; then
-            _priv passwd "$NEW_USER"
+          while true; do
+            read -e -p "  Set password for '$NEW_USER' (required for sudo)? [Y/n]: " -r SET_PASS
+            case "$SET_PASS" in
+              ""|y|Y|yes|YES) SET_PASS="y"; break ;;
+              n|N|no|NO) SET_PASS="n"; break ;;
+              *) echo -e "  ${C_GRAY}Enter y (yes) or n (no).${C_RESET}" ;;
+            esac
+          done
+          if [ "$SET_PASS" = "y" ]; then
+            echo -e "  1) Generate DiceWare ${C_GRAY}(default)${C_RESET}"
+            echo -e "  2) Enter manually"
+            read -e -p "  Method [1/2]: " -r PASS_MODE
+            if [ "${PASS_MODE:-1}" = "1" ] && [ -f "$HOME/.config/eterna/config/auth/auth.sh" ]; then
+              DICE_PASS=$(bash -c 'source "$HOME/.config/eterna/config/auth/auth.sh" >/dev/null 2>&1 && auth_generate')
+              if [ -n "$DICE_PASS" ] && printf '%s:%s\n' "$NEW_USER" "$DICE_PASS" | _priv chpasswd 2>/dev/null; then
+                echo ""
+                echo -e "  ${C_VIOLET}🔑${C_RESET} Passphrase for ${C_BOLD}${NEW_USER}${C_RESET}"
+                echo ""
+                echo -e "    ${C_GRAY}Username:${C_RESET}    ${C_BOLD}${NEW_USER}${C_RESET}"
+                echo -e "    ${C_GRAY}Passphrase:${C_RESET}  ${C_CYAN}${C_BOLD}${DICE_PASS}${C_RESET}"
+                echo ""
+                echo -e "  ${C_GRAY}🛡️ DiceWare: 4 words (~52 bits entropy). Strong & uncrackable.${C_RESET}"
+                echo -e "  ${C_GRAY}Save it now — not stored on disk. Change: ${C_BOLD}passwd ${NEW_USER}${C_RESET}"
+              else
+                echo -e "  ${C_YELLOW}⚠️ DiceWare failed, enter password manually:${C_RESET}"
+                PASS_MODE="2"
+              fi
+            fi
+            if [ "${PASS_MODE:-1}" != "1" ] || [ ! -f "$HOME/.config/eterna/config/auth/auth.sh" ]; then
+              echo ""
+              echo -e "  ${C_GRAY}ℹ Password input is masked with asterisks (*).${C_RESET}"
+              echo ""
+              _read_password_stars "  Enter password: " P1
+              _read_password_stars "  Confirm password: " P2
+              if [ -z "$P1" ]; then
+                echo -e "  ${C_RED}❌ Password cannot be empty.${C_RESET}"
+              elif [ "$P1" != "$P2" ]; then
+                echo -e "  ${C_RED}❌ Passwords do not match.${C_RESET}"
+              elif printf '%s:%s\n' "$NEW_USER" "$P1" | _priv chpasswd 2>/dev/null; then
+                echo -e "  ${C_GREEN}✔ Password set for '$NEW_USER'.${C_RESET}"
+              else
+                echo -e "  ${C_RED}❌ Failed to set password.${C_RESET}"
+              fi
+              unset P1 P2
+            fi
           else
             echo -e "  ${C_YELLOW}⚠️ Without a password, sudo will fail unless NOPASSWD is configured.${C_RESET}"
           fi
@@ -494,12 +560,19 @@ while true; do
       echo ""
       echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 📥 IMPORT PUBLIC KEY FOR SSH LOGIN ${C_RESET}"
       echo ""
+      echo -e "  ${C_GRAY}ℹ On your local machine (not the node), get your .pub key:${C_RESET}"
+      echo -e "    ${C_BOLD}ssh-keygen -t ed25519 && cat ~/.ssh/id_ed25519.pub${C_RESET}"
+      echo -e "  ${C_GRAY}Copy the output line (ssh-ed25519 ...) and paste it below.${C_RESET}"
+      echo ""
       TARGET_USER="$USER"
       if [ "$USER" = "root" ]; then
-        REAL_USERS=$(awk -F: '$3 >= 1000 && $3 < 60000 && $1 != "nobody" {print $1}' /etc/passwd | tr '\n' ' ')
+        REAL_USERS=$(awk -F: '$3 >= 1000 && $3 < 60000 && $1 != "nobody" {print $1}' /etc/passwd | tr '\n' ' ' | sed 's/ $//')
         if [ -n "$REAL_USERS" ]; then
-          echo -e "  ${C_GRAY}System users found: ${C_BOLD}$REAL_USERS${C_RESET}"
-          read -e -p "  Target user profile for SSH key? [default: $USER]: " -r INPUT_USER
+          DEFAULT_USER="${REAL_USERS%% *}"
+          TARGET_USER="$DEFAULT_USER"
+          PROFILES_CSV="root, ${REAL_USERS// /, }"
+          echo -e "  ${C_GRAY}Available profiles: ${C_BOLD}${PROFILES_CSV}${C_RESET}"
+          read -e -p "  Target user profile for SSH key? [default: $DEFAULT_USER]: " -r INPUT_USER
           [ -n "$INPUT_USER" ] && id "$INPUT_USER" &>/dev/null && TARGET_USER="$INPUT_USER"
         fi
       fi
@@ -514,7 +587,7 @@ while true; do
       echo -e "  ${C_GRAY}Target profile:${C_RESET} ${C_BOLD}$TARGET_USER ($TARGET_AUTH)${C_RESET}"
       echo ""
       echo -e "  ${C_GRAY}Select import method:${C_RESET}"
-      echo -e "  ${C_GREEN}1)${C_RESET} Paste raw public key string (ssh-ed25519 / ecdsa / rsa)"
+      echo -e "  ${C_GREEN}1)${C_RESET} Paste key from local machine (ssh-ed25519 / rsa)"
       echo -e "  ${C_GREEN}2)${C_RESET} Import from local .pub file (~/.ssh/id_ed25519.pub)"
       echo ""
       read -e -p "  Your choice [1/2]: " -r KEY_ADD_CHOICE
