@@ -1,0 +1,257 @@
+#!/usr/bin/env bash
+
+# Copyright (c) 2026 Mikhail Kriya (nanoweb-dev) <nanoweb.dev@proton.me>
+# SPDX-License-Identifier: LicenseRef-ETERNA
+# See LICENSE file in the project root for full license terms.
+
+# ETERNA SSH Monitor — live read-only SSH session and auth event viewer.
+
+set -o pipefail
+
+SOURCE="${BASH_SOURCE[0]}"
+while [ -h "$SOURCE" ]; do
+  DIR="$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)"
+  SOURCE="$(readlink "$SOURCE")"
+  [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+SCRIPT_DIR="$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)"
+BASE_DIR="$(dirname "$SCRIPT_DIR")"
+
+# Palette (theme.sh when installed, inline fallback otherwise)
+C_GRAY='\033[38;5;244m'
+C_VIOLET='\033[38;5;99m'
+C_CYAN='\033[38;5;117m'
+C_NEON_GREEN='\033[38;2;35;209;139m'
+C_GREEN='\033[32m'
+C_YELLOW='\033[33m'
+C_RED='\033[31m'
+C_BOLD='\033[1m'
+C_TITLE_FG='\033[38;2;255;255;102m'
+C_TITLE_BG='\033[48;2;75;75;255m'
+C_RESET='\033[0m'
+
+for _t in "$BASE_DIR/config/theme.sh" "$HOME/.config/eterna/config/theme.sh"; do
+  # shellcheck source=/dev/null
+  [ -f "$_t" ] && source "$_t" && break
+done
+
+MODE="overview"
+RUN_ONCE=0
+
+for arg in "$@"; do
+  case "$arg" in
+    -f|--failed) MODE="failed" ;;
+    -1|--once)   RUN_ONCE=1 ;;
+    -h|--help)
+      echo -e "\n  Usage: sshmon [--failed | --once | --help]\n"
+      echo -e "  Hotkeys: [f] Toggle Failed Only  [r] Refresh  [q] Quit\n"
+      exit 0
+      ;;
+  esac
+done
+
+_cleanup() {
+  tput cnorm 2>/dev/null || true
+  printf '\033[?25h' 2>/dev/null || true
+}
+trap '_cleanup; exit 0' INT TERM EXIT
+
+# Detect active SSH listening ports
+_get_ssh_ports() {
+  local ports=""
+  if command -v ss >/dev/null 2>&1; then
+    ports=$(ss -tlnp 2>/dev/null | awk '/sshd|"ssh"/ {
+      n = split($4, a, ":"); p = a[n]; if (p ~ /^[0-9]+$/) seen[p]=1
+    } END { for (p in seen) printf "%s ", p }' | xargs)
+  fi
+  if [ -z "$ports" ] && [ -f /etc/ssh/sshd_config ]; then
+    ports=$(awk '/^[[:space:]]*Port[[:space:]]+[0-9]+/{print $2}' /etc/ssh/sshd_config 2>/dev/null | xargs)
+  fi
+  echo "${ports:-22}"
+}
+
+# Collect recent SSH daemon log lines (journald first, then auth.log / secure)
+_read_ssh_logs() {
+  if command -v journalctl >/dev/null 2>&1 && systemctl is-active --quiet systemd-journald 2>/dev/null; then
+    journalctl -u ssh -u sshd -n 500 --no-pager -o short 2>/dev/null && return 0
+  fi
+  local logf
+  for logf in /var/log/auth.log /var/log/secure; do
+    if [ -r "$logf" ]; then
+      grep -E 'sshd(-session|-auth)?(\[.*\])?:' "$logf" 2>/dev/null | tail -n 500
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Parse active sessions via who(1)
+_render_sessions() {
+  local rows
+  rows=$(who 2>/dev/null | awk '{
+    ip = $NF; gsub(/[()]/, "", ip)
+    printf "  %-14s %-8s %-18s %s %s\n", $1, $2, ip, $3, $4
+  }')
+  local count=0
+  [ -n "$rows" ] && count=$(printf '%s\n' "$rows" | wc -l)
+
+  echo -e "  ${C_YELLOW}ACTIVE SESSIONS (${count})${C_RESET}"
+  if [ "$count" -eq 0 ]; then
+    echo -e "  ${C_GRAY}(none)${C_RESET}"
+  else
+    printf "  ${C_GRAY}%-14s %-8s %-18s %s${C_RESET}\n" "USER" "TTY" "SOURCE" "LOGIN"
+    printf '%s\n' "$rows"
+  fi
+}
+
+# Single-pass AWK parser for failed IPs and recent auth events
+_render_logs() {
+  local logs="$1"
+  if [ -z "$logs" ]; then
+    echo -e "  ${C_GRAY}No readable SSH logs (try running with sudo).${C_RESET}"
+    return 0
+  fi
+
+  local parsed
+  parsed=$(printf '%s\n' "$logs" | awk -v mode="$MODE" '
+    function extract_ip(line,    m) {
+      if (match(line, /([0-9]{1,3}\.){3}[0-9]{1,3}/)) return substr(line, RSTART, RLENGTH)
+      if (match(line, /from [0-9a-fA-F:]+/)) {
+        m = substr(line, RSTART + 5, RLENGTH - 5)
+        if (m ~ /:/) return m
+      }
+      return ""
+    }
+    function extract_user(line,    u) {
+      if (match(line, /invalid user [^ ]+/)) return substr(line, RSTART + 13, RLENGTH - 13)
+      if (match(line, /for user [^ ]+/))     return substr(line, RSTART + 9, RLENGTH - 9)
+      if (match(line, /for [^ ]+ from/)) {
+        u = substr(line, RSTART + 4, RLENGTH - 9)
+        if (u != "invalid") return u
+      }
+      return "-"
+    }
+    {
+      ts = $1 " " $2 " " $3
+      ip = extract_ip($0)
+      usr = extract_user($0)
+      ev = ""
+
+      if ($0 ~ /Accepted [^ ]+ for /) {
+        ev = "ACCEPTED"
+      } else if ($0 ~ /Invalid user /) {
+        ev = "INVALID_USER"
+      } else if ($0 ~ /Failed (password|publickey|none|keyboard-interactive)/ || $0 ~ /authentication failure/) {
+        ev = "FAILED_AUTH"
+      } else if ($0 ~ /Connection (closed|reset) by (authenticating|invalid) user/ || $0 ~ /Disconnected from (authenticating|invalid) user/ || $0 ~ /banner exchange/) {
+        ev = "PREAUTH_DROP"
+      } else {
+        next
+      }
+
+      if (ev != "ACCEPTED" && ip != "") {
+        fails[ip]++
+        last_seen[ip] = ts
+        if (usr != "-") last_usr[ip] = usr
+      }
+
+      if (mode == "failed" && ev == "ACCEPTED") next
+      n_ev++
+      ev_ts[n_ev] = ts
+      ev_type[n_ev] = ev
+      ev_ip[n_ev] = (ip != "" ? ip : "-")
+      ev_usr[n_ev] = usr
+    }
+    END {
+      print "===TOP_FAILED==="
+      for (ip in fails) {
+        printf "%08d\t%s\t%s\t%s\n", fails[ip], ip, (ip in last_usr ? last_usr[ip] : "-"), last_seen[ip]
+      }
+      print "===EVENTS==="
+      start = (n_ev > 12 ? n_ev - 11 : 1)
+      for (i = start; i <= n_ev; i++) {
+        printf "%s\t%s\t%s\t%s\n", ev_ts[i], ev_type[i], ev_ip[i], ev_usr[i]
+      }
+    }
+  ')
+
+  local top_block ev_block
+  top_block=$(printf '%s\n' "$parsed" | sed -n '/^===TOP_FAILED===$/,/^===EVENTS===$/{ /^===/d; p; }' | sort -rn | head -n 10)
+  ev_block=$(printf '%s\n' "$parsed" | sed -n '/^===EVENTS===$/,$ { /^===/d; p; }')
+
+  echo -e "  ${C_YELLOW}TOP FAILED IPS${C_RESET}"
+  if [ -z "$top_block" ]; then
+    echo -e "  ${C_GRAY}(none)${C_RESET}"
+  else
+    printf "  ${C_GRAY}%-18s %-6s %-16s %s${C_RESET}\n" "IP" "FAILS" "LAST LOGIN" "LAST SEEN"
+    while IFS=$'\t' read -r cnt ip usr seen; do
+      cnt=$((10#$cnt))
+      printf "  %-18s ${C_RED}%-6d${C_RESET} %-16s ${C_GRAY}%s${C_RESET}\n" "$ip" "$cnt" "$usr" "$seen"
+    done <<< "$top_block"
+  fi
+
+  echo ""
+  if [ "$MODE" = "failed" ]; then
+    echo -e "  ${C_YELLOW}FAILED ATTEMPTS${C_RESET}"
+  else
+    echo -e "  ${C_YELLOW}RECENT EVENTS${C_RESET}"
+  fi
+
+  if [ -z "$ev_block" ]; then
+    echo -e "  ${C_GRAY}(none)${C_RESET}"
+  else
+    while IFS=$'\t' read -r ts ev ip usr; do
+      local col="$C_YELLOW"
+      case "$ev" in
+        ACCEPTED)     col="$C_GREEN" ;;
+        INVALID_USER) col="$C_RED" ;;
+        FAILED_AUTH)  col="$C_RED" ;;
+      esac
+      printf "  ${C_GRAY}%-16s${C_RESET} ${col}%-13s${C_RESET} %-18s ${C_GRAY}user:${C_RESET} %s\n" "$ts" "$ev" "$ip" "$usr"
+    done <<< "$ev_block"
+  fi
+}
+
+_render_screen() {
+  local ports logs mode_lbl
+  ports=$(_get_ssh_ports)
+  logs=$(_read_ssh_logs || true)
+  [ "$MODE" = "failed" ] && mode_lbl="${C_RED}FAILED ONLY${C_RESET}" || mode_lbl="${C_GREEN}OVERVIEW${C_RESET}"
+
+  if [ "$RUN_ONCE" -eq 0 ]; then
+    printf '\033[H\033[J'
+  fi
+  echo ""
+  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🛡️ SSH MONITOR ${C_RESET}  ${C_GRAY}$(date '+%H:%M:%S')  port: [${ports}]  mode:${C_RESET} ${mode_lbl}"
+  echo ""
+
+  if [ "$MODE" = "overview" ]; then
+    _render_sessions
+    echo ""
+  fi
+
+  _render_logs "$logs"
+  echo ""
+  if [ "$RUN_ONCE" -eq 0 ]; then
+    echo -e "  ${C_GRAY}[f] Failed only  [r] Refresh  [q] Quit${C_RESET}"
+  fi
+}
+
+if [ "$RUN_ONCE" -eq 1 ]; then
+  _render_screen
+  exit 0
+fi
+
+tput civis 2>/dev/null || true
+while true; do
+  _render_screen
+  key=""
+  IFS= read -rsn1 -t 2 key || true
+  case "$key" in
+    q|Q) break ;;
+    f|F)
+      [ "$MODE" = "overview" ] && MODE="failed" || MODE="overview"
+      ;;
+    r|R) ;;
+  esac
+done

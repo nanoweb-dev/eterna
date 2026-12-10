@@ -1417,6 +1417,7 @@ configure_env() {
     mkdir -p "$ETERNA_LOCAL_BIN"
     ln -sf "$HOME/.config/eterna/bin/eterna" "$ETERNA_LOCAL_BIN/eterna"
     _sudo ln -sf "$HOME/.config/eterna/bin/eterna" /usr/local/bin/eterna 2>/dev/null || true
+    _sudo ln -sf "$HOME/.config/eterna/bin/sshmon" /usr/local/bin/sshmon 2>/dev/null || true
     vendor_path_hook
 
     # Secure user directory for admin notes and personal storage (0700)
@@ -1456,12 +1457,13 @@ copy_program_files() {
     mkdir -p "$target_dir"
 
     # Backup user settings from existing settings.sh if present
-    local saved_locale="" saved_theme="" saved_stack="" saved_mode=""
+    local saved_locale="" saved_theme="" saved_stack="" saved_mode="" saved_web_mode=""
     if [ -f "$target_dir/config/settings.sh" ]; then
         saved_locale=$(grep -E '^LOCALE=' "$target_dir/config/settings.sh" | cut -d'=' -f2 | tr -d '"' || true)
         saved_theme=$(grep -E '^THEME=' "$target_dir/config/settings.sh" | cut -d'=' -f2 | tr -d '"' || true)
         saved_stack=$(grep -E '^STACK=' "$target_dir/config/settings.sh" | cut -d'=' -f2 | tr -d '"' || true)
         saved_mode=$(grep -E '^INSTALL_MODE=' "$target_dir/config/settings.sh" | cut -d'=' -f2 | tr -d '"' || true)
+        saved_web_mode=$(grep -E '^WEB_MODE=' "$target_dir/config/settings.sh" | cut -d'=' -f2 | tr -d '"' || true)
     fi
 
     local src_root="${SOURCE_DIR:-$SCRIPT_DIR}"
@@ -1482,7 +1484,8 @@ copy_program_files() {
     [ -n "$saved_locale" ] && persist_setting LOCALE "$saved_locale"
     [ -n "$saved_theme" ]  && persist_setting THEME "$saved_theme"
     [ -n "$saved_stack" ]  && persist_setting STACK "$saved_stack"
-    [ -n "$saved_mode" ]   && persist_setting INSTALL_MODE "$saved_mode"
+    [ -n "$saved_mode" ]     && persist_setting INSTALL_MODE "$saved_mode"
+    [ -n "$saved_web_mode" ] && persist_setting WEB_MODE "$saved_web_mode"
 
     # Drop legacy theme and scheduler locations from installs older than current layout
     rm -rf "$target_dir/config/theme" "$target_dir/themes" "$target_dir/config/scheduler"

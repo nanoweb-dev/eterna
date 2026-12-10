@@ -232,6 +232,10 @@ uninstall_soft() {
         _sudo rm -f /usr/local/bin/eterna
         echo -e "  ${GRAY}removed${RESET} /usr/local/bin/eterna"
     fi
+    if [ -L /usr/local/bin/sshmon ]; then
+        _sudo rm -f /usr/local/bin/sshmon
+        echo -e "  ${GRAY}removed${RESET} /usr/local/bin/sshmon"
+    fi
 
     # 1b. ~/.local/bin + nnn plugin: drop symlinks pointing into ETERNA's own dirs
     #     (vendor home or the installed program files) — never touch real files.

@@ -80,6 +80,8 @@ eterna                 # Start CLI session
 eterna stop            # Disconnect CLI session
 
 eterna web             # Start Web Panel
+eterna web --local     # Start Web Panel on 127.0.0.1 only (SSH tunnel / VPN)
+eterna web --public    # Start Web Panel on public HTTPS
 eterna web stop        # Stop Web Panel
 eterna web --insecure  # Start without SSL (testing)
 

@@ -190,14 +190,14 @@ _collect_status() {
 
   CUR_PASS=$(get_ssh_param "PasswordAuthentication")
   if [ "$CUR_PASS" = "no" ]; then
-    ST_PASS="${C_GREEN}[ Запрещен (OK) ]${C_RESET}"
+    ST_PASS="${C_GREEN}[ Запрещен ]${C_RESET}"
   else
     ST_PASS="${C_RED}[ Разрешен (Опасно) ]${C_RESET}"
   fi
 
   CUR_ROOT=$(get_ssh_param "PermitRootLogin")
   if [ "$CUR_ROOT" = "no" ] || [ "$CUR_ROOT" = "prohibit-password" ]; then
-    ST_ROOT="${C_GREEN}[ Запрещен/По ключу (OK) ]${C_RESET}"
+    ST_ROOT="${C_GREEN}[ Запрещен/По ключу ]${C_RESET}"
   else
     ST_ROOT="${C_RED}[ Разрешен (Опасно) ]${C_RESET}"
   fi
@@ -286,7 +286,7 @@ while true; do
   echo -e "    ${C_GRAY}• Порт SSH:   ${C_RESET}$ST_PORT"
   echo -e "    ${C_GRAY}• Обновления: ${C_RESET}$ST_UPD"
   echo ""
-  echo -e "  ${C_GRAY}ℹ Статус обновляется каждые 10 сек.${C_RESET}"
+  echo -e "  ${C_GRAY}[i] Статус обновляется каждые 10 сек.${C_RESET}"
   echo ""
   
   echo -e "${C_YELLOW}1. ПОДГОТОВКА ДОСТУПА (Пакеты, юзер, ключи):${C_RESET}"
@@ -335,7 +335,8 @@ while true; do
   fi
   echo ""
   echo -e "${C_YELLOW}4. ИНСТРУМЕНТЫ:${C_RESET}"
-  echo -e "  ${C_GREEN}10)${C_RESET} Создать SSH-ключ ${C_GRAY}(Ed25519)${C_RESET}"
+  echo -e "  ${C_GREEN}10)${C_RESET} Создать SSH-ключ ${C_GRAY}(для GitHub и бэкапов)${C_RESET}"
+  echo -e "  ${C_GREEN}11)${C_RESET} Монитор SSH ${C_GRAY}(sshmon)${C_RESET}"
   echo ""
   echo -e "  ${C_GRAY}0) Терминал (Bash)${C_RESET}"
   echo -e "  ${C_GRAY}   (для возврата: 'menu')${C_RESET}"
@@ -403,7 +404,7 @@ while true; do
         elif command -v sudo &>/dev/null; then
           sudo bash -c "$_apt_cmd"
         else
-          echo -e "  ${C_GRAY}ℹ sudo отсутствует — потребуется пароль root для su.${C_RESET}"
+          echo -e "  ${C_GRAY}[i] sudo отсутствует — потребуется пароль root для su.${C_RESET}"
           su -c "$_apt_cmd"
         fi
       elif command -v pacman &>/dev/null; then
@@ -436,7 +437,7 @@ while true; do
         [[ "$CREATE_EXTRA" != "y" && "$CREATE_EXTRA" != "Y" ]] && continue
         echo ""
       fi
-      echo -e "  ${C_GRAY}ℹ Любое имя (admin, ops, atlas, своё — уникальное безопаснее).${C_RESET}"
+      echo -e "  ${C_GRAY}[i] Любое имя (admin, ops, atlas, своё — уникальное безопаснее).${C_RESET}"
       echo ""
       read -e -p "  Имя нового пользователя [по умолчанию: admin]: " -r NEW_USER
       NEW_USER="${NEW_USER:-admin}"
@@ -473,19 +474,23 @@ while true; do
           echo ""
           echo -e "  ${C_GREEN}✔ Пользователь '$NEW_USER' создан и добавлен в группу $SUDO_GRP.${C_RESET}"
           echo ""
+          echo -e "  ${C_GRAY}Пароль для '$NEW_USER' (нужен для sudo):${C_RESET}"
+          echo -e "  ${C_GREEN}1)${C_RESET} Сгенерировать DiceWare ${C_GRAY}(по умолчанию)${C_RESET}"
+          echo -e "  ${C_GREEN}2)${C_RESET} Ввести вручную"
+          echo -e "  ${C_GRAY}3) Пропустить (без пароля)${C_RESET}"
+          echo ""
           while true; do
-            read -e -p "  Задать пароль для '$NEW_USER' (нужен для sudo)? [Y/n]: " -r SET_PASS
-            case "$SET_PASS" in
-              ""|y|Y|yes|YES) SET_PASS="y"; break ;;
-              n|N|no|NO) SET_PASS="n"; break ;;
-              *) echo -e "  ${C_GRAY}Введите y (да) или n (нет).${C_RESET}" ;;
+            read -e -p "  Ваш выбор [1-3]: " -r PASS_MODE
+            PASS_MODE="${PASS_MODE:-1}"
+            case "$PASS_MODE" in
+              1|2|3) break ;;
+              *) echo -e "  ${C_GRAY}Введите 1, 2 или 3.${C_RESET}" ;;
             esac
           done
-          if [ "$SET_PASS" = "y" ]; then
-            echo -e "  1) Сгенерировать DiceWare ${C_GRAY}(по умолчанию)${C_RESET}"
-            echo -e "  2) Ввести вручную"
-            read -e -p "  Способ [1/2]: " -r PASS_MODE
-            if [ "${PASS_MODE:-1}" = "1" ] && [ -f "$HOME/.config/eterna/config/auth/auth.sh" ]; then
+          if [ "$PASS_MODE" = "3" ]; then
+            echo -e "  ${C_YELLOW}⚠️ Без пароля команды sudo не сработают (если не настроен NOPASSWD).${C_RESET}"
+          else
+            if [ "$PASS_MODE" = "1" ] && [ -f "$HOME/.config/eterna/config/auth/auth.sh" ]; then
               DICE_PASS=$(bash -c 'source "$HOME/.config/eterna/config/auth/auth.sh" >/dev/null 2>&1 && auth_generate')
               if [ -n "$DICE_PASS" ] && printf '%s:%s\n' "$NEW_USER" "$DICE_PASS" | _priv chpasswd 2>/dev/null; then
                 echo ""
@@ -495,15 +500,15 @@ while true; do
                 echo -e "    ${C_GRAY}Passphrase:${C_RESET}  ${C_CYAN}${C_BOLD}${DICE_PASS}${C_RESET}"
                 echo ""
                 echo -e "  ${C_GRAY}🛡️ DiceWare: 4 слова (~52 бит энтропии). Надёжно и стойко.${C_RESET}"
-                echo -e "  ${C_GRAY}Сохраните — на диске не хранится. Смена: ${C_BOLD}passwd ${NEW_USER}${C_RESET}"
+                echo -e "  ${C_GRAY}Запишите пароль (повторно не показывается). Смена: ${C_CYAN}passwd ${NEW_USER}${C_RESET}"
               else
                 echo -e "  ${C_YELLOW}⚠️ Не удалось применить DiceWare, введите вручную:${C_RESET}"
                 PASS_MODE="2"
               fi
             fi
-            if [ "${PASS_MODE:-1}" != "1" ] || [ ! -f "$HOME/.config/eterna/config/auth/auth.sh" ]; then
+            if [ "$PASS_MODE" != "1" ] || [ ! -f "$HOME/.config/eterna/config/auth/auth.sh" ]; then
               echo ""
-              echo -e "  ${C_GRAY}ℹ Пароль скрыт звёздочками (*).${C_RESET}"
+              echo -e "  ${C_GRAY}[i] Пароль скрыт звёздочками (*).${C_RESET}"
               echo ""
               _read_password_stars "  Введите пароль: " P1
               _read_password_stars "  Повторите пароль: " P2
@@ -518,8 +523,6 @@ while true; do
               fi
               unset P1 P2
             fi
-          else
-            echo -e "  ${C_YELLOW}⚠️ Без пароля команды sudo не сработают (если не настроен NOPASSWD).${C_RESET}"
           fi
 
           # Smart Key Migration: copy provider/root keys to the new sudo user
@@ -545,9 +548,9 @@ while true; do
           echo ""
           echo -e "  ${C_GREEN}✔ Пользователь '$NEW_USER' готов к работе.${C_RESET}"
           if [ "$KEYS_COPIED" -eq 1 ]; then
-            echo -e "  ${C_YELLOW}ℹ Ключи провайдера перенесены — сразу проверьте вход (пункт 4).${C_RESET}"
+            echo -e "  ${C_YELLOW}[i] Ключи провайдера перенесены — сразу проверьте вход (пункт 4).${C_RESET}"
           else
-            echo -e "  ${C_YELLOW}ℹ Следующий шаг: добавьте SSH-ключ (пункт 3) или проверьте доступ (пункт 4).${C_RESET}"
+            echo -e "  ${C_YELLOW}[i] Следующий шаг: добавьте SSH-ключ (пункт 3) или проверьте доступ (пункт 4).${C_RESET}"
           fi
         else
           echo ""
@@ -560,22 +563,27 @@ while true; do
       echo ""
       echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 📥 ДОБАВЛЕНИЕ ПУБЛИЧНОГО КЛЮЧА ДЛЯ ВХОДА ${C_RESET}"
       echo ""
-      echo -e "  ${C_GRAY}ℹ На локальной машине (не на ноде) получите .pub-ключ:${C_RESET}"
-      echo -e "    ${C_BOLD}ssh-keygen -t ed25519 && cat ~/.ssh/id_ed25519.pub${C_RESET}"
-      echo -e "  ${C_GRAY}Скопируйте строку (ssh-ed25519 ...) и вставьте ниже.${C_RESET}"
-      echo ""
       TARGET_USER="$USER"
       if [ "$USER" = "root" ]; then
         REAL_USERS=$(awk -F: '$3 >= 1000 && $3 < 60000 && $1 != "nobody" {print $1}' /etc/passwd | tr '\n' ' ' | sed 's/ $//')
-        if [ -n "$REAL_USERS" ]; then
-          DEFAULT_USER="${REAL_USERS%% *}"
-          TARGET_USER="$DEFAULT_USER"
-          PROFILES_CSV="root, ${REAL_USERS// /, }"
-          echo -e "  ${C_GRAY}Доступные профили: ${C_BOLD}${PROFILES_CSV}${C_RESET}"
-          read -e -p "  Для какого пользователя добавить ключ? [по умолчанию: $DEFAULT_USER]: " -r INPUT_USER
-          [ -n "$INPUT_USER" ] && id "$INPUT_USER" &>/dev/null && TARGET_USER="$INPUT_USER"
+        DEFAULT_USER="${REAL_USERS%% *}"
+        DEFAULT_USER="${DEFAULT_USER:-root}"
+        TARGET_USER="$DEFAULT_USER"
+        PROFILES_CSV="root${REAL_USERS:+, ${REAL_USERS// /, }}"
+        echo -e "  ${C_GRAY}Доступные профили: ${C_BOLD}${PROFILES_CSV}${C_RESET}"
+        read -e -p "  Для какого пользователя добавить ключ? [по умолчанию: $DEFAULT_USER]: " -r INPUT_USER
+        if [ -n "$INPUT_USER" ]; then
+          if id "$INPUT_USER" &>/dev/null; then
+            TARGET_USER="$INPUT_USER"
+          else
+            echo ""
+            echo -e "  ${C_RED}❌ Пользователь '$INPUT_USER' не найден.${C_RESET}"
+            echo -e "  ${C_GRAY}[i] Сначала создайте его в пункте [2] (Создать sudo-пользователя).${C_RESET}"
+            TARGET_USER=""
+          fi
         fi
       fi
+      if [ -n "$TARGET_USER" ]; then
       # GUARD: Resolve home directory via NSS instead of eval to prevent shell expansion
       TARGET_HOME=$(getent passwd "$TARGET_USER" 2>/dev/null | cut -d: -f6)
       TARGET_HOME="${TARGET_HOME:-$HOME}"
@@ -587,13 +595,17 @@ while true; do
       echo -e "  ${C_GRAY}Целевой профиль:${C_RESET} ${C_BOLD}$TARGET_USER ($TARGET_AUTH)${C_RESET}"
       echo ""
       echo -e "  ${C_GRAY}Выберите способ добавления:${C_RESET}"
-      echo -e "  ${C_GREEN}1)${C_RESET} Вставить ключ с локальной машины (ssh-ed25519 / rsa)"
-      echo -e "  ${C_GREEN}2)${C_RESET} Добавить из существующего файла .pub (~/.ssh/id_ed25519.pub)"
+      echo -e "  ${C_GREEN}1)${C_RESET} Вставить публичный ключ (ssh-ed25519 / rsa)"
+      echo -e "  ${C_GREEN}2)${C_RESET} Импорт из файла .pub на ноде (~/.ssh/id_ed25519.pub)"
       echo ""
       read -e -p "  Ваш выбор [1/2]: " -r KEY_ADD_CHOICE
 
       case "$KEY_ADD_CHOICE" in
         1)
+          echo ""
+          echo -e "  ${C_GRAY}[i] На локальной машине (один ключ подходит для всех нод):${C_RESET}"
+          echo -e "    ${C_GRAY}Если уже есть:${C_RESET}  ${C_CYAN}cat ~/.ssh/id_ed25519.pub${C_RESET}"
+          echo -e "    ${C_GRAY}Создать:${C_RESET}        ${C_CYAN}ssh-keygen -t ed25519${C_RESET}"
           echo ""
           echo -e "  ${C_YELLOW}Вставьте строку публичного ключа и нажмите Enter:${C_RESET}"
           read -e -p "> " -r PUBKEY_STR
@@ -601,14 +613,14 @@ while true; do
           if [[ "$PUBKEY_STR" =~ ^(ssh-|ecdsa-|sk-) ]]; then
             if _priv grep -qF "$PUBKEY_STR" "$TARGET_AUTH" 2>/dev/null; then
               echo ""
-              echo -e "  ${C_YELLOW}ℹ Этот ключ уже присутствует в $TARGET_AUTH.${C_RESET}"
+              echo -e "  ${C_YELLOW}[i] Этот ключ уже присутствует в $TARGET_AUTH.${C_RESET}"
             else
               [ -s "$TARGET_AUTH" ] && [ -n "$(_priv tail -c1 "$TARGET_AUTH" 2>/dev/null)" ] && echo "" | _priv tee -a "$TARGET_AUTH" >/dev/null
               echo "$PUBKEY_STR" | _priv tee -a "$TARGET_AUTH" >/dev/null
               _priv chown "$TARGET_USER:$TARGET_USER" "$TARGET_AUTH" 2>/dev/null || true
               echo ""
               echo -e "  ${C_GREEN}✔ Публичный ключ добавлен в $TARGET_AUTH${C_RESET}"
-              echo -e "  ${C_YELLOW}ℹ Следующий шаг: проверьте доступ (пункт 4) до блокировки паролей.${C_RESET}"
+              echo -e "  ${C_YELLOW}[i] Следующий шаг: проверьте доступ (пункт 4) до блокировки паролей.${C_RESET}"
             fi
           else
             echo ""
@@ -625,14 +637,14 @@ while true; do
             if [[ "$FILE_KEY" =~ ^(ssh-|ecdsa-|sk-) ]]; then
               if _priv grep -qF "$FILE_KEY" "$TARGET_AUTH" 2>/dev/null; then
                 echo ""
-                echo -e "  ${C_YELLOW}ℹ Ключ из '$PUB_FILE' уже присутствует в $TARGET_AUTH.${C_RESET}"
+                echo -e "  ${C_YELLOW}[i] Ключ из '$PUB_FILE' уже присутствует в $TARGET_AUTH.${C_RESET}"
               else
                 [ -s "$TARGET_AUTH" ] && [ -n "$(_priv tail -c1 "$TARGET_AUTH" 2>/dev/null)" ] && echo "" | _priv tee -a "$TARGET_AUTH" >/dev/null
                 echo "$FILE_KEY" | _priv tee -a "$TARGET_AUTH" >/dev/null
                 _priv chown "$TARGET_USER:$TARGET_USER" "$TARGET_AUTH" 2>/dev/null || true
                 echo ""
                 echo -e "  ${C_GREEN}✔ Публичный ключ из '$PUB_FILE' добавлен в $TARGET_AUTH${C_RESET}"
-                echo -e "  ${C_YELLOW}ℹ Следующий шаг: проверьте доступ (пункт 4) до блокировки паролей.${C_RESET}"
+                echo -e "  ${C_YELLOW}[i] Следующий шаг: проверьте доступ (пункт 4) до блокировки паролей.${C_RESET}"
               fi
             else
               echo ""
@@ -645,6 +657,7 @@ while true; do
           ;;
         *) continue ;;
       esac
+      fi
       ;;
     4)
       clear
@@ -729,7 +742,7 @@ while true; do
       TEST_USER=$(_get_sudo_user "<пользователь>")
 
       echo ""
-      echo -e "  ${C_YELLOW}ℹ ПОШАГОВАЯ ПРОВЕРКА ВХОДА:${C_RESET}"
+      echo -e "  ${C_YELLOW}[i] ПОШАГОВАЯ ПРОВЕРКА ВХОДА:${C_RESET}"
       echo -e "    ${C_BOLD}1.${C_RESET} ${C_RED}НЕ ЗАКРЫВАЙТЕ${C_RESET} это окно терминала."
       echo -e "    ${C_BOLD}2.${C_RESET} Откройте ${C_BOLD}новую вкладку${C_RESET} на локальной машине."
       echo -e "    ${C_BOLD}3.${C_RESET} Проверьте вход:"
@@ -790,7 +803,7 @@ while true; do
         echo ""
         echo -e "  ${C_GREEN}✔ Прямой вход root полностью запрещён (PermitRootLogin no).${C_RESET}"
       fi
-      echo -e "  ${C_YELLOW}ℹ Выберите пункт [8] для проверки синтаксиса и рестарта SSH.${C_RESET}"
+      echo -e "  ${C_YELLOW}[i] Выберите пункт [8] для проверки синтаксиса и рестарта SSH.${C_RESET}"
       ;;
     6)
       if ! command -v sshd &>/dev/null && [ ! -f /etc/ssh/sshd_config ]; then
@@ -830,7 +843,7 @@ while true; do
       set_ssh_param "KbdInteractiveAuthentication" "no"
       echo ""
       echo -e "  ${C_GREEN}✔ Вход по паролю запрещён. Доступ строго по SSH-ключам.${C_RESET}"
-      echo -e "  ${C_YELLOW}ℹ Выберите пункт [8] для проверки синтаксиса и рестарта SSH.${C_RESET}"
+      echo -e "  ${C_YELLOW}[i] Выберите пункт [8] для проверки синтаксиса и рестарта SSH.${C_RESET}"
       ;;
     7)
       clear
@@ -868,7 +881,7 @@ EOF
           fi
         fi
         echo ""
-        echo -e "  ${C_YELLOW}ℹ Выберите пункт [8] для проверки синтаксиса и применения порта.${C_RESET}"
+        echo -e "  ${C_YELLOW}[i] Выберите пункт [8] для проверки синтаксиса и применения порта.${C_RESET}"
       else
         echo ""
         echo -e "  ${C_RED}❌ Ошибка: Недопустимый номер порта (1..65535).${C_RESET}"
@@ -904,12 +917,13 @@ EOF
           TEST_USER=$(_get_sudo_user "<пользователь>")
           echo ""
           echo -e "  ${C_GREEN}✔ Служба SSH перезапущена.${C_RESET}"
-          echo -e "  ${C_GRAY}ℹ Текущее активное соединение не разрывается.${C_RESET}"
+          echo -e "  ${C_GRAY}[i] Текущее активное соединение не разрывается.${C_RESET}"
           echo ""
           echo -e "  ${C_YELLOW}⚠️ ВАЖНО: Не закрывайте эту сессию! Проверьте вход в новой вкладке:${C_RESET}"
           echo -e "     ${C_CYAN}ssh -p $ACTIVE_PORT $TEST_USER@$NODE_IP${C_RESET}"
+          echo -e "  ${C_YELLOW}⚠️ Сохраните эту команду — без нового порта и логина вход будет невозможен.${C_RESET}"
           if [ "$ACTIVE_PORT" != "22" ]; then
-            echo -e "  ${C_GRAY}ℹ Если у облачного провайдера включён внешний фаервол, откройте порт $ACTIVE_PORT/tcp и в нём.${C_RESET}"
+            echo -e "  ${C_GRAY}[i] Если у облачного провайдера включён внешний фаервол, откройте порт $ACTIVE_PORT/tcp и в нём.${C_RESET}"
           fi
           echo -e "  ${C_GRAY}Закрывайте старую сессию только после успешного теста входа.${C_RESET}"
         else
@@ -925,7 +939,7 @@ EOF
       echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🔄 АВТООБНОВЛЕНИЯ БЕЗОПАСНОСТИ (APT) ${C_RESET}"
       echo ""
       if ! command -v apt-get &>/dev/null; then
-        echo -e "  ${C_YELLOW}ℹ Поддерживается только в Debian / Ubuntu.${C_RESET}"
+        echo -e "  ${C_YELLOW}[i] Поддерживается только в Debian / Ubuntu.${C_RESET}"
       else
         echo -e "  ${C_GRAY}Текущий режим:${C_RESET} $ST_UPD"
         echo ""
@@ -974,11 +988,11 @@ EOF
           3)
             if ! command -v unattended-upgrade &>/dev/null; then
               echo ""
-              echo -e "  ${C_YELLOW}ℹ Пакет unattended-upgrades не установлен.${C_RESET}"
+              echo -e "  ${C_YELLOW}[i] Пакет unattended-upgrades не установлен.${C_RESET}"
             else
               clear
               echo -e "  ${C_CYAN}Выполнение: unattended-upgrade --dry-run --debug${C_RESET}"
-              echo -e "  ${C_GRAY}ℹ Проверка кандидатов на обновление безопасности...${C_RESET}"
+              echo -e "  ${C_GRAY}[i] Проверка кандидатов на обновление безопасности...${C_RESET}"
               echo ""
               _priv unattended-upgrade --dry-run --debug
             fi
@@ -1025,6 +1039,23 @@ EOF
       else
         echo ""
         echo -e "  ${C_RED}❌ Ошибка при создании пары ключей SSH.${C_RESET}"
+      fi
+      ;;
+    11)
+      clear
+      local_sshmon=""
+      for _sm in "$HOME/.config/eterna/bin/sshmon" "$(command -v sshmon 2>/dev/null)"; do
+        [ -x "$_sm" ] && { local_sshmon="$_sm"; break; }
+      done
+      if [ -n "$local_sshmon" ]; then
+        if [ "${EUID:-$(id -u)}" -eq 0 ]; then
+          "$local_sshmon"
+        else
+          _priv "$local_sshmon"
+        fi
+        continue
+      else
+        echo -e "\n  ${C_RED}❌ Монитор sshmon не найден.${C_RESET}"
       fi
       ;;
     *) continue ;;

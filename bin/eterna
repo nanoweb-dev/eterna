@@ -102,6 +102,8 @@ _print_help() {
     _help_row "stop"                      "Disconnect CLI session"
     echo -e "  ${C_GRAY}Web panel:${C_RESET}"
     _help_row "-w, web"                   "Start web panel"
+    _help_row "-w --local"                "Start web panel on 127.0.0.1 (SSH tunnel / VPN)"
+    _help_row "-w --public"               "Start web panel on public HTTPS"
     _help_row "web stop"                  "Stop web panel"
     _help_row "-w --insecure"             "Start without SSL (testing)"
     echo -e "  ${C_GRAY}Status & Security:${C_RESET}"
@@ -440,7 +442,7 @@ if [ "$CLIENT_LANG" = "-u" ] || [ "$CLIENT_LANG" = "--uninstall" ] || [ "$CLIENT
 fi
 
 if [ "$CLIENT_LANG" = "-w" ] || [ "$CLIENT_LANG" = "--web" ] || [ "$CLIENT_LANG" = "web" ] || [ "$CLIENT_LANG" = "start" ]; then
-    # Forward remaining options to eterna-web (status / stop / kill / restart / --insecure)
+    # Forward remaining options to eterna-web (status / stop / kill / restart / --local / --public / --insecure)
     shift
     exec "$SCRIPT_DIR/eterna-web" "$@"
 fi

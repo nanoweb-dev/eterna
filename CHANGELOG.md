@@ -18,6 +18,10 @@ AGENT INSTRUCTIONS — STRICT CHANGELOG POLICY:
 ### Added
 - Unattended `--silent` installer flag for zero-prompt core/minimal deployments.
 - DiceWare passphrase generation option for new sudo users in the node setup wizard.
+- Standalone `sshmon` CLI monitor for live SSH sessions and failed authentication tracking.
+
+### Security
+- Loopback-only web panel mode (`eterna web --local`) binding `127.0.0.1:9009` for SSH tunnel/VPN access with persistent `WEB_MODE` setting.
 
 ### Fixed
 - Prepend `~/.local/bin` to `PATH` across installer and pane scripts so bundled `tmux` overrides older host versions.
