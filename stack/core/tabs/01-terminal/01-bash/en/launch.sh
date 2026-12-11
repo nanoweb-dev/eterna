@@ -336,7 +336,7 @@ while true; do
   echo ""
   echo -e "${C_YELLOW}4. TOOLS:${C_RESET}"
   echo -e "  ${C_GREEN}10)${C_RESET} Generate SSH key ${C_GRAY}(for GitHub & backups)${C_RESET}"
-  echo -e "  ${C_GREEN}11)${C_RESET} SSH Monitor ${C_GRAY}(sshmon)${C_RESET}"
+  echo -e "  ${C_GREEN}11)${C_RESET} SSH login log"
   echo ""
   echo -e "  ${C_GRAY}0) Terminal (Bash)${C_RESET}"
   echo -e "  ${C_GRAY}   (to return: 'menu')${C_RESET}"
@@ -477,7 +477,7 @@ while true; do
           echo -e "  ${C_GRAY}Password for '$NEW_USER' (required for sudo):${C_RESET}"
           echo -e "  ${C_GREEN}1)${C_RESET} Generate DiceWare ${C_GRAY}(default)${C_RESET}"
           echo -e "  ${C_GREEN}2)${C_RESET} Enter manually"
-          echo -e "  ${C_GRAY}3) Skip (no password)${C_RESET}"
+          echo -e "  ${C_GRAY}3) Skip (no password, sudo disabled — NOPASSWD only)${C_RESET}"
           echo ""
           while true; do
             read -e -p "  Your choice [1-3]: " -r PASS_MODE
@@ -552,7 +552,7 @@ while true; do
           if [ "$KEYS_COPIED" -eq 1 ]; then
             echo -e "  ${C_YELLOW}ℹ Provider keys migrated — proceed to verify login (option 4).${C_RESET}"
           else
-            echo -e "  ${C_YELLOW}ℹ Next step: add your SSH key (option 3) or verify access (option 4).${C_RESET}"
+            echo -e "  ${C_YELLOW}ℹ Next step: add your SSH key (option 3).${C_RESET}"
           fi
         else
           echo ""
@@ -566,7 +566,7 @@ while true; do
       echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 📥 IMPORT PUBLIC KEY FOR SSH LOGIN ${C_RESET}"
       echo ""
       echo -e "  ${C_GRAY}ℹ On your local machine (one key works across all nodes):${C_RESET}"
-      echo -e "    ${C_GRAY}If it exists:${C_RESET}   ${C_CYAN}cat ~/.ssh/id_ed25519.pub${C_RESET}"
+      echo -e "    ${C_GRAY}Read (if it exists):${C_RESET} ${C_CYAN}cat ~/.ssh/id_ed25519.pub${C_RESET}"
       echo -e "    ${C_GRAY}Create new:${C_RESET}     ${C_CYAN}ssh-keygen -t ed25519${C_RESET}"
       echo ""
       TARGET_USER="$USER"
@@ -602,7 +602,7 @@ while true; do
       echo -e "  ${C_GRAY}Target profile:${C_RESET} ${C_BOLD}$TARGET_USER ($TARGET_AUTH)${C_RESET}"
       echo ""
       echo -e "  ${C_GRAY}Select import method:${C_RESET}"
-      echo -e "  ${C_GREEN}1)${C_RESET} Paste key from local machine ${C_GRAY}(ssh-ed25519 / rsa)${C_RESET}"
+      echo -e "  ${C_GREEN}1)${C_RESET} Paste key from local machine"
       echo -e "  ${C_GREEN}2)${C_RESET} Import from .pub file on node ${C_GRAY}(~/.ssh/id_ed25519.pub)${C_RESET}"
       echo ""
       read -e -p "  Your choice [1/2]: " -r KEY_ADD_CHOICE
@@ -611,6 +611,7 @@ while true; do
         1)
           echo ""
           echo -e "  ${C_YELLOW}Paste public key string ${C_GRAY}(ssh-ed25519 AAAA...)${C_YELLOW} and press Enter:${C_RESET}"
+          echo -e "  ${C_GRAY}ℹ To copy/paste from your PC clipboard, use Ctrl + Shift + V (or Shift + Right-click).${C_RESET}"
           read -e -p "> " -r PUBKEY_STR
           PUBKEY_STR=$(echo "$PUBKEY_STR" | xargs)
           if [[ "$PUBKEY_STR" =~ ^(ssh-|ecdsa-|sk-) ]]; then
@@ -622,7 +623,7 @@ while true; do
               echo "$PUBKEY_STR" | _priv tee -a "$TARGET_AUTH" >/dev/null
               _priv chown "$TARGET_USER:$TARGET_USER" "$TARGET_AUTH" 2>/dev/null || true
               echo ""
-              echo -e "  ${C_GREEN}✔ Public key added to $TARGET_AUTH${C_RESET}"
+              echo -e "  ${C_GREEN}✔ Public key added.${C_RESET}"
               echo -e "  ${C_YELLOW}ℹ Next step: verify access (option 4) before disabling passwords.${C_RESET}"
             fi
           else
@@ -646,7 +647,7 @@ while true; do
                 echo "$FILE_KEY" | _priv tee -a "$TARGET_AUTH" >/dev/null
                 _priv chown "$TARGET_USER:$TARGET_USER" "$TARGET_AUTH" 2>/dev/null || true
                 echo ""
-                echo -e "  ${C_GREEN}✔ Public key from '$PUB_FILE' added to $TARGET_AUTH${C_RESET}"
+                echo -e "  ${C_GREEN}✔ Public key from '$PUB_FILE' added.${C_RESET}"
                 echo -e "  ${C_YELLOW}ℹ Next step: verify access (option 4) before disabling passwords.${C_RESET}"
               fi
             else
@@ -667,12 +668,10 @@ while true; do
       echo ""
       echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 👥 ACCESS VERIFICATION & SYSTEM ACCOUNTS ${C_RESET}"
       echo ""
-      echo -e "  ${C_GRAY}Check accounts, sudo privileges and keys prior to SSH hardening.${C_RESET}"
-      echo ""
       NODE_IP=$(get_node_ip)
       ACTIVE_PORT=$(get_active_ssh_port)
 
-      echo -e "  ${C_GRAY}Node network params:${C_RESET} IP: ${C_BOLD}$NODE_IP${C_RESET} | SSH Port: ${C_BOLD}$ACTIVE_PORT${C_RESET}"
+      echo -e "  ${C_GRAY}Node params:${C_RESET} IP: ${C_BOLD}$NODE_IP${C_RESET} | SSH Port: ${C_BOLD}$ACTIVE_PORT${C_RESET}"
       echo ""
 
       {
@@ -750,8 +749,10 @@ while true; do
       echo -e "    ${C_BOLD}2.${C_RESET} Open a ${C_BOLD}new terminal tab${C_RESET} on your local machine."
       echo -e "    ${C_BOLD}3.${C_RESET} Run test login:"
       echo -e "       ${C_CYAN}ssh -p $ACTIVE_PORT $TEST_USER@$NODE_IP${C_RESET}"
-      echo -e "    ${C_BOLD}4.${C_RESET} Confirm key-based login succeeds without password."
+      echo -e "    ${C_BOLD}4.${C_RESET} Confirm login succeeds via SSH key (without server password prompt)."
+      echo -e "       ${C_GRAY}If your key has a passphrase — SSH will ask for it first.${C_RESET}"
       echo -e "    ${C_BOLD}5.${C_RESET} Verify sudo rights: '${C_BOLD}sudo whoami${C_RESET}' → '${C_GREEN}root${C_RESET}'."
+      echo -e "       ${C_GRAY}Here it will ask for your node user's password (set for sudo).${C_RESET}"
       echo -e "    ${C_BOLD}6.${C_RESET} Once verified, proceed to steps 5, 6, 7, and 8."
       ;;
     5)
@@ -774,39 +775,69 @@ while true; do
         fi
       done < /etc/passwd
 
+      _DO_APPLY=1
+      _CONFIRMED=0
       if [ "$HAS_SUDO" -eq 0 ]; then
         echo -e "  ${C_RED}⚠️ WARNING: No users with sudo privileges found!${C_RESET}"
         echo -e "  ${C_YELLOW}Locking out root now leaves no one to administer the node.${C_RESET}"
         echo -e "  ${C_GRAY}Create a sudo user first (option 2).${C_RESET}"
         echo ""
-        read -e -p "  Are you sure you want to proceed? [y/N]: " -r CONFIRM_ROOT
-        [[ "$CONFIRM_ROOT" != "y" && "$CONFIRM_ROOT" != "Y" ]] && continue
+        echo -ne "  Are you sure you want to proceed? ${C_GRAY}[y/N]${C_RESET}: "
+        read -e -r CONFIRM_ROOT
+        case "${CONFIRM_ROOT,,}" in
+          y|yes) _CONFIRMED=1 ;;
+          *) _DO_APPLY=0 ;;
+        esac
       elif [ "$HAS_SUDO_KEY" -eq 0 ]; then
         echo -e "  ${C_YELLOW}⚠️ No SSH keys found for sudo users!${C_RESET}"
         echo -e "  ${C_GRAY}Disabling root and passwords without a sudo user key locks you out.${C_RESET}"
         echo -e "  ${C_GRAY}Add a key to a sudo user first (option 3).${C_RESET}"
         echo ""
-        read -e -p "  Continue disabling root login? [y/N]: " -r CONFIRM_ROOT
-        [[ "$CONFIRM_ROOT" != "y" && "$CONFIRM_ROOT" != "Y" ]] && continue
+        echo -ne "  Continue disabling root login? ${C_GRAY}[y/N]${C_RESET}: "
+        read -e -r CONFIRM_ROOT
+        case "${CONFIRM_ROOT,,}" in
+          y|yes) _CONFIRMED=1 ;;
+          *) _DO_APPLY=0 ;;
+        esac
       fi
 
-      echo -e "  ${C_GRAY}Select root login restriction mode:${C_RESET}"
-      echo -e "  ${C_GREEN}1)${C_RESET} prohibit-password ${C_GRAY}(block root password, allow key login)${C_RESET}"
-      echo -e "  ${C_GREEN}2)${C_RESET} no                ${C_GRAY}(prohibit all direct root logins)${C_RESET}"
-      echo ""
-      read -e -p "  Your choice [1/2, default: 2]: " -r ROOT_CHOICE
-      ROOT_CHOICE="${ROOT_CHOICE:-2}"
-
-      if [ "$ROOT_CHOICE" = "1" ]; then
-        set_ssh_param "PermitRootLogin" "prohibit-password"
+      if [ "$_DO_APPLY" -eq 0 ]; then
         echo ""
-        echo -e "  ${C_GREEN}✔ Root password login prohibited (PermitRootLogin prohibit-password).${C_RESET}"
+        echo -e "  ${C_GRAY}ℹ Setting not selected.${C_RESET}"
       else
-        set_ssh_param "PermitRootLogin" "no"
+        echo -e "  ${C_GRAY}Select root login restriction mode:${C_RESET}"
+        echo -e "  ${C_GREEN}1)${C_RESET} prohibit-password ${C_GRAY}(block root password, allow key login)${C_RESET}"
+        echo -e "  ${C_GREEN}2)${C_RESET} no                ${C_GRAY}(prohibit all direct root logins)${C_RESET}"
         echo ""
-        echo -e "  ${C_GREEN}✔ Direct root login completely prohibited (PermitRootLogin no).${C_RESET}"
+        echo -ne "  Your choice ${C_GRAY}[1/2, default: 2]${C_RESET}: "
+        read -e -r ROOT_CHOICE
+        ROOT_CHOICE="${ROOT_CHOICE:-2}"
+
+        if [ "$_CONFIRMED" -eq 0 ]; then
+          echo ""
+          echo -ne "  Apply root login restriction? ${C_GRAY}[y/N]${C_RESET}: "
+          read -e -r CONFIRM_ROOT
+          case "${CONFIRM_ROOT,,}" in
+            y|yes) ;;
+            *) _DO_APPLY=0 ;;
+          esac
+        fi
+
+        if [ "$_DO_APPLY" -eq 0 ]; then
+          echo ""
+          echo -e "  ${C_GRAY}ℹ Setting not selected.${C_RESET}"
+        elif [ "$ROOT_CHOICE" = "1" ]; then
+          set_ssh_param "PermitRootLogin" "prohibit-password"
+          echo ""
+          echo -e "  ${C_GREEN}✔ Root password login prohibited (PermitRootLogin prohibit-password).${C_RESET}"
+          echo -e "  ${C_YELLOW}ℹ Select option [8] to verify syntax and restart SSH.${C_RESET}"
+        else
+          set_ssh_param "PermitRootLogin" "no"
+          echo ""
+          echo -e "  ${C_GREEN}✔ Direct root login completely prohibited (PermitRootLogin no).${C_RESET}"
+          echo -e "  ${C_YELLOW}ℹ Select option [8] to verify syntax and restart SSH.${C_RESET}"
+        fi
       fi
-      echo -e "  ${C_YELLOW}ℹ Select option [8] to verify syntax and restart SSH.${C_RESET}"
       ;;
     6)
       if ! command -v sshd &>/dev/null && [ ! -f /etc/ssh/sshd_config ]; then
@@ -837,16 +868,28 @@ while true; do
         echo -e "  ${C_YELLOW}Disabling passwords now will lock you out permanently!${C_RESET}"
         echo -e "  ${C_GRAY}Add an SSH key first (option 3) and verify login (option 4).${C_RESET}"
         echo ""
-        read -e -p "  Are you really sure you want to proceed? [y/N]: " -r CONFIRM_PASS
-        [[ "$CONFIRM_PASS" != "y" && "$CONFIRM_PASS" != "Y" ]] && continue
+        echo -ne "  Are you really sure you want to proceed? ${C_GRAY}[y/N]${C_RESET}: "
+        read -e -r CONFIRM_PASS
+      else
+        echo -ne "  Disable password login (key-only access)? ${C_GRAY}[y/N]${C_RESET}: "
+        read -e -r CONFIRM_PASS
       fi
 
-      echo -e "  ${C_GRAY}Setting PasswordAuthentication and KbdInteractiveAuthentication to no...${C_RESET}"
-      set_ssh_param "PasswordAuthentication" "no"
-      set_ssh_param "KbdInteractiveAuthentication" "no"
-      echo ""
-      echo -e "  ${C_GREEN}✔ Password authentication disabled. Key-only access enforced.${C_RESET}"
-      echo -e "  ${C_YELLOW}ℹ Select option [8] to verify syntax and restart SSH.${C_RESET}"
+      case "${CONFIRM_PASS,,}" in
+        y|yes)
+          echo ""
+          echo -e "  ${C_GRAY}Setting PasswordAuthentication and KbdInteractiveAuthentication to no...${C_RESET}"
+          set_ssh_param "PasswordAuthentication" "no"
+          set_ssh_param "KbdInteractiveAuthentication" "no"
+          echo ""
+          echo -e "  ${C_GREEN}✔ Password authentication disabled. Key-only access enforced.${C_RESET}"
+          echo -e "  ${C_YELLOW}ℹ Select option [8] to verify syntax and restart SSH.${C_RESET}"
+          ;;
+        *)
+          echo ""
+          echo -e "  ${C_GRAY}ℹ Setting not selected.${C_RESET}"
+          ;;
+      esac
       ;;
     7)
       clear

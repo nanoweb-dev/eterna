@@ -38,7 +38,7 @@ _reset_tty() {
 trap '' SIGINT SIGQUIT SIGTSTP
 
 export PAGER="less"
-export LESS="-r --mouse -+F -~ +g"
+export LESS="-r -+F -~ +g"
 
 while true; do
   clear

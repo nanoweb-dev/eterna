@@ -79,11 +79,11 @@ curl -fsSL https://github.com/nanoweb-dev/eterna/releases/latest/download/instal
 eterna                 # Start CLI session
 eterna stop            # Disconnect CLI session
 
-eterna web             # Start Web Panel
-eterna web --local     # Start Web Panel on 127.0.0.1 only (SSH tunnel / VPN)
-eterna web --public    # Start Web Panel on public HTTPS
-eterna web --insecure  # Start without SSL (testing)
+eterna web             # Start Web Panel (auto-modes)
 eterna web stop        # Stop Web Panel
+eterna web --local     # Localhost only 127.0.0.1 (SSH tunnel / VPN)
+eterna web --public    # Public access with SSL (HTTPS)
+eterna web --insecure  # Plain HTTP without SSL (testing)
 
 eterna status          # System status
 eterna pw              # Show Web Panel password

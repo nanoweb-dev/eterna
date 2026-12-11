@@ -336,7 +336,7 @@ while true; do
   echo ""
   echo -e "${C_YELLOW}4. ИНСТРУМЕНТЫ:${C_RESET}"
   echo -e "  ${C_GREEN}10)${C_RESET} Создать SSH-ключ ${C_GRAY}(для GitHub и бэкапов)${C_RESET}"
-  echo -e "  ${C_GREEN}11)${C_RESET} Монитор SSH ${C_GRAY}(sshmon)${C_RESET}"
+  echo -e "  ${C_GREEN}11)${C_RESET} Журнал входов SSH"
   echo ""
   echo -e "  ${C_GRAY}0) Терминал (Bash)${C_RESET}"
   echo -e "  ${C_GRAY}   (для возврата: 'menu')${C_RESET}"
@@ -477,7 +477,7 @@ while true; do
           echo -e "  ${C_GRAY}Пароль для '$NEW_USER' (нужен для sudo):${C_RESET}"
           echo -e "  ${C_GREEN}1)${C_RESET} Сгенерировать DiceWare ${C_GRAY}(по умолчанию)${C_RESET}"
           echo -e "  ${C_GREEN}2)${C_RESET} Ввести вручную"
-          echo -e "  ${C_GRAY}3) Пропустить (без пароля)${C_RESET}"
+          echo -e "  ${C_GRAY}3) Пропустить (без пароля, sudo не работает — только для NOPASSWD)${C_RESET}"
           echo ""
           while true; do
             read -e -p "  Ваш выбор [1-3]: " -r PASS_MODE
@@ -552,7 +552,7 @@ while true; do
           if [ "$KEYS_COPIED" -eq 1 ]; then
             echo -e "  ${C_YELLOW}ℹ Ключи провайдера перенесены — сразу проверьте вход (пункт 4).${C_RESET}"
           else
-            echo -e "  ${C_YELLOW}ℹ Следующий шаг: добавьте SSH-ключ (пункт 3) или проверьте доступ (пункт 4).${C_RESET}"
+            echo -e "  ${C_YELLOW}ℹ Следующий шаг: добавьте SSH-ключ (пункт 3).${C_RESET}"
           fi
         else
           echo ""
@@ -566,7 +566,7 @@ while true; do
       echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 📥 ДОБАВЛЕНИЕ ПУБЛИЧНОГО КЛЮЧА ДЛЯ ВХОДА ${C_RESET}"
       echo ""
       echo -e "  ${C_GRAY}ℹ На локальной машине (один ключ подходит для всех нод):${C_RESET}"
-      echo -e "    ${C_GRAY}Если уже есть:${C_RESET}  ${C_CYAN}cat ~/.ssh/id_ed25519.pub${C_RESET}"
+      echo -e "    ${C_GRAY}Прочитать (если уже есть):${C_RESET} ${C_CYAN}cat ~/.ssh/id_ed25519.pub${C_RESET}"
       echo -e "    ${C_GRAY}Создать:${C_RESET}        ${C_CYAN}ssh-keygen -t ed25519${C_RESET}"
       echo ""
       TARGET_USER="$USER"
@@ -602,7 +602,7 @@ while true; do
       echo -e "  ${C_GRAY}Целевой профиль:${C_RESET} ${C_BOLD}$TARGET_USER ($TARGET_AUTH)${C_RESET}"
       echo ""
       echo -e "  ${C_GRAY}Выберите способ добавления:${C_RESET}"
-      echo -e "  ${C_GREEN}1)${C_RESET} Вставить ключ с локальной машины ${C_GRAY}(ssh-ed25519 / rsa)${C_RESET}"
+      echo -e "  ${C_GREEN}1)${C_RESET} Вставить ключ с локальной машины"
       echo -e "  ${C_GREEN}2)${C_RESET} Импорт из файла .pub на ноде ${C_GRAY}(~/.ssh/id_ed25519.pub)${C_RESET}"
       echo ""
       read -e -p "  Ваш выбор [1/2]: " -r KEY_ADD_CHOICE
@@ -611,6 +611,7 @@ while true; do
         1)
           echo ""
           echo -e "  ${C_YELLOW}Вставьте строку публичного ключа ${C_GRAY}(ssh-ed25519 AAAA...)${C_YELLOW} и нажмите Enter:${C_RESET}"
+          echo -e "  ${C_GRAY}ℹ Для копирования и вставки из буфера ПК используйте Ctrl + Shift + V (или Shift + ПКМ).${C_RESET}"
           read -e -p "> " -r PUBKEY_STR
           PUBKEY_STR=$(echo "$PUBKEY_STR" | xargs)
           if [[ "$PUBKEY_STR" =~ ^(ssh-|ecdsa-|sk-) ]]; then
@@ -622,7 +623,7 @@ while true; do
               echo "$PUBKEY_STR" | _priv tee -a "$TARGET_AUTH" >/dev/null
               _priv chown "$TARGET_USER:$TARGET_USER" "$TARGET_AUTH" 2>/dev/null || true
               echo ""
-              echo -e "  ${C_GREEN}✔ Публичный ключ добавлен в $TARGET_AUTH${C_RESET}"
+              echo -e "  ${C_GREEN}✔ Публичный ключ добавлен.${C_RESET}"
               echo -e "  ${C_YELLOW}ℹ Следующий шаг: проверьте доступ (пункт 4) до блокировки паролей.${C_RESET}"
             fi
           else
@@ -646,7 +647,7 @@ while true; do
                 echo "$FILE_KEY" | _priv tee -a "$TARGET_AUTH" >/dev/null
                 _priv chown "$TARGET_USER:$TARGET_USER" "$TARGET_AUTH" 2>/dev/null || true
                 echo ""
-                echo -e "  ${C_GREEN}✔ Публичный ключ из '$PUB_FILE' добавлен в $TARGET_AUTH${C_RESET}"
+                echo -e "  ${C_GREEN}✔ Публичный ключ из '$PUB_FILE' добавлен.${C_RESET}"
                 echo -e "  ${C_YELLOW}ℹ Следующий шаг: проверьте доступ (пункт 4) до блокировки паролей.${C_RESET}"
               fi
             else
@@ -667,12 +668,10 @@ while true; do
       echo ""
       echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 👥 ПРОВЕРКА ДОСТУПА И ПОЛЬЗОВАТЕЛИ СИСТЕМЫ ${C_RESET}"
       echo ""
-      echo -e "  ${C_GRAY}Диагностика учетных записей, прав sudo и ключей до блокировки SSH.${C_RESET}"
-      echo ""
       NODE_IP=$(get_node_ip)
       ACTIVE_PORT=$(get_active_ssh_port)
 
-      echo -e "  ${C_GRAY}Сетевые параметры ноды:${C_RESET} IP: ${C_BOLD}$NODE_IP${C_RESET} | Порт SSH: ${C_BOLD}$ACTIVE_PORT${C_RESET}"
+      echo -e "  ${C_GRAY}Параметры ноды:${C_RESET} IP: ${C_BOLD}$NODE_IP${C_RESET} | Порт SSH: ${C_BOLD}$ACTIVE_PORT${C_RESET}"
       echo ""
 
       {
@@ -750,8 +749,10 @@ while true; do
       echo -e "    ${C_BOLD}2.${C_RESET} Откройте ${C_BOLD}новую вкладку${C_RESET} на локальной машине."
       echo -e "    ${C_BOLD}3.${C_RESET} Проверьте вход:"
       echo -e "       ${C_CYAN}ssh -p $ACTIVE_PORT $TEST_USER@$NODE_IP${C_RESET}"
-      echo -e "    ${C_BOLD}4.${C_RESET} Убедитесь, что вход проходит по ключу без пароля."
+      echo -e "    ${C_BOLD}4.${C_RESET} Убедитесь, что вход проходит по SSH-ключу (без запроса пароля сервера)."
+      echo -e "       ${C_GRAY}Если на вашем ключе есть своя кодовая фраза — SSH сначала спросит её.${C_RESET}"
       echo -e "    ${C_BOLD}5.${C_RESET} Проверьте права: '${C_BOLD}sudo whoami${C_RESET}' → '${C_GREEN}root${C_RESET}'."
+      echo -e "       ${C_GRAY}Здесь спросит пароль пользователя ноды (который задавался для sudo).${C_RESET}"
       echo -e "    ${C_BOLD}6.${C_RESET} После проверки переходите к шагам 5, 6, 7 и 8."
       ;;
     5)
@@ -774,39 +775,69 @@ while true; do
         fi
       done < /etc/passwd
 
+      _DO_APPLY=1
+      _CONFIRMED=0
       if [ "$HAS_SUDO" -eq 0 ]; then
         echo -e "  ${C_RED}⚠️ ВНИМАНИЕ: В системе нет пользователей с правами sudo!${C_RESET}"
         echo -e "  ${C_YELLOW}Если запретить root сейчас, никто не сможет администрировать ноду.${C_RESET}"
         echo -e "  ${C_GRAY}Сначала создайте sudo-пользователя (пункт 2).${C_RESET}"
         echo ""
-        read -e -p "  Вы уверены, что хотите продолжить? [y/N]: " -r CONFIRM_ROOT
-        [[ "$CONFIRM_ROOT" != "y" && "$CONFIRM_ROOT" != "Y" ]] && continue
+        echo -ne "  Вы уверены, что хотите продолжить? ${C_GRAY}[y/N]${C_RESET}: "
+        read -e -r CONFIRM_ROOT
+        case "${CONFIRM_ROOT,,}" in
+          y|yes) _CONFIRMED=1 ;;
+          *) _DO_APPLY=0 ;;
+        esac
       elif [ "$HAS_SUDO_KEY" -eq 0 ]; then
         echo -e "  ${C_YELLOW}⚠️ У sudo-пользователей пока не найдено SSH-ключей!${C_RESET}"
         echo -e "  ${C_GRAY}Если отключить root и пароли без ключа у sudo-юзера, вход будет закрыт.${C_RESET}"
         echo -e "  ${C_GRAY}Рекомендуется сначала добавить ключ sudo-пользователю (пункт 3).${C_RESET}"
         echo ""
-        read -e -p "  Продолжить отключение root? [y/N]: " -r CONFIRM_ROOT
-        [[ "$CONFIRM_ROOT" != "y" && "$CONFIRM_ROOT" != "Y" ]] && continue
+        echo -ne "  Продолжить отключение root? ${C_GRAY}[y/N]${C_RESET}: "
+        read -e -r CONFIRM_ROOT
+        case "${CONFIRM_ROOT,,}" in
+          y|yes) _CONFIRMED=1 ;;
+          *) _DO_APPLY=0 ;;
+        esac
       fi
 
-      echo -e "  ${C_GRAY}Выберите режим ограничения входа root:${C_RESET}"
-      echo -e "  ${C_GREEN}1)${C_RESET} prohibit-password ${C_GRAY}(запрет пароля root, вход только по ключу)${C_RESET}"
-      echo -e "  ${C_GREEN}2)${C_RESET} no                ${C_GRAY}(полный запрет прямого входа под root)${C_RESET}"
-      echo ""
-      read -e -p "  Ваш выбор [1/2, по умолчанию: 2]: " -r ROOT_CHOICE
-      ROOT_CHOICE="${ROOT_CHOICE:-2}"
-
-      if [ "$ROOT_CHOICE" = "1" ]; then
-        set_ssh_param "PermitRootLogin" "prohibit-password"
+      if [ "$_DO_APPLY" -eq 0 ]; then
         echo ""
-        echo -e "  ${C_GREEN}✔ Вход root по паролю запрещён (PermitRootLogin prohibit-password).${C_RESET}"
+        echo -e "  ${C_GRAY}ℹ Настройка не выбрана.${C_RESET}"
       else
-        set_ssh_param "PermitRootLogin" "no"
+        echo -e "  ${C_GRAY}Выберите режим ограничения входа root:${C_RESET}"
+        echo -e "  ${C_GREEN}1)${C_RESET} prohibit-password ${C_GRAY}(запрет пароля root, вход только по ключу)${C_RESET}"
+        echo -e "  ${C_GREEN}2)${C_RESET} no                ${C_GRAY}(полный запрет прямого входа под root)${C_RESET}"
         echo ""
-        echo -e "  ${C_GREEN}✔ Прямой вход root полностью запрещён (PermitRootLogin no).${C_RESET}"
+        echo -ne "  Ваш выбор ${C_GRAY}[1/2, по умолчанию: 2]${C_RESET}: "
+        read -e -r ROOT_CHOICE
+        ROOT_CHOICE="${ROOT_CHOICE:-2}"
+
+        if [ "$_CONFIRMED" -eq 0 ]; then
+          echo ""
+          echo -ne "  Применить ограничение входа root? ${C_GRAY}[y/N]${C_RESET}: "
+          read -e -r CONFIRM_ROOT
+          case "${CONFIRM_ROOT,,}" in
+            y|yes) ;;
+            *) _DO_APPLY=0 ;;
+          esac
+        fi
+
+        if [ "$_DO_APPLY" -eq 0 ]; then
+          echo ""
+          echo -e "  ${C_GRAY}ℹ Настройка не выбрана.${C_RESET}"
+        elif [ "$ROOT_CHOICE" = "1" ]; then
+          set_ssh_param "PermitRootLogin" "prohibit-password"
+          echo ""
+          echo -e "  ${C_GREEN}✔ Вход root по паролю запрещён (PermitRootLogin prohibit-password).${C_RESET}"
+          echo -e "  ${C_YELLOW}ℹ Выберите пункт [8] для проверки синтаксиса и рестарта SSH.${C_RESET}"
+        else
+          set_ssh_param "PermitRootLogin" "no"
+          echo ""
+          echo -e "  ${C_GREEN}✔ Прямой вход root полностью запрещён (PermitRootLogin no).${C_RESET}"
+          echo -e "  ${C_YELLOW}ℹ Выберите пункт [8] для проверки синтаксиса и рестарта SSH.${C_RESET}"
+        fi
       fi
-      echo -e "  ${C_YELLOW}ℹ Выберите пункт [8] для проверки синтаксиса и рестарта SSH.${C_RESET}"
       ;;
     6)
       if ! command -v sshd &>/dev/null && [ ! -f /etc/ssh/sshd_config ]; then
@@ -837,16 +868,28 @@ while true; do
         echo -e "  ${C_YELLOW}Отключение паролей сейчас приведёт к потере доступа к ноде!${C_RESET}"
         echo -e "  ${C_GRAY}Сначала добавьте SSH-ключ (пункт 3) и проверьте вход (пункт 4).${C_RESET}"
         echo ""
-        read -e -p "  Вы действительно хотите продолжить? [y/N]: " -r CONFIRM_PASS
-        [[ "$CONFIRM_PASS" != "y" && "$CONFIRM_PASS" != "Y" ]] && continue
+        echo -ne "  Вы действительно хотите продолжить? ${C_GRAY}[y/N]${C_RESET}: "
+        read -e -r CONFIRM_PASS
+      else
+        echo -ne "  Отключить вход по паролю (доступ только по SSH-ключам)? ${C_GRAY}[y/N]${C_RESET}: "
+        read -e -r CONFIRM_PASS
       fi
 
-      echo -e "  ${C_GRAY}Применение PasswordAuthentication no и KbdInteractiveAuthentication no...${C_RESET}"
-      set_ssh_param "PasswordAuthentication" "no"
-      set_ssh_param "KbdInteractiveAuthentication" "no"
-      echo ""
-      echo -e "  ${C_GREEN}✔ Вход по паролю запрещён. Доступ строго по SSH-ключам.${C_RESET}"
-      echo -e "  ${C_YELLOW}ℹ Выберите пункт [8] для проверки синтаксиса и рестарта SSH.${C_RESET}"
+      case "${CONFIRM_PASS,,}" in
+        y|yes)
+          echo ""
+          echo -e "  ${C_GRAY}Применение PasswordAuthentication no и KbdInteractiveAuthentication no...${C_RESET}"
+          set_ssh_param "PasswordAuthentication" "no"
+          set_ssh_param "KbdInteractiveAuthentication" "no"
+          echo ""
+          echo -e "  ${C_GREEN}✔ Вход по паролю запрещён. Доступ строго по SSH-ключам.${C_RESET}"
+          echo -e "  ${C_YELLOW}ℹ Выберите пункт [8] для проверки синтаксиса и рестарта SSH.${C_RESET}"
+          ;;
+        *)
+          echo ""
+          echo -e "  ${C_GRAY}ℹ Настройка не выбрана.${C_RESET}"
+          ;;
+      esac
       ;;
     7)
       clear

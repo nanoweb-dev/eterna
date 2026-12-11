@@ -24,7 +24,7 @@ return {
 		local script = config_home .. "/restore.sh"
 		local child, err = Command("bash")
 			:arg(script)
-			:args(paths)
+			:arg(paths)
 			:stdout(Command.PIPED)
 			:stderr(Command.PIPED)
 			:spawn()

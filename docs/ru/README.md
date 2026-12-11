@@ -77,11 +77,11 @@ curl -fsSL https://github.com/nanoweb-dev/eterna/releases/latest/download/instal
 eterna                 # Запуск CLI-сессии
 eterna stop            # Отключить CLI-сессию
 
-eterna web             # Запуск веб-панели
-eterna web --local     # Запуск только на 127.0.0.1 (SSH-туннель / VPN)
-eterna web --public    # Запуск на публичном HTTPS
-eterna web --insecure  # Запуск без SSL (для тестов)
+eterna web             # Запуск веб-панели (авторежим)
 eterna web stop        # Остановить веб-панель
+eterna web --local     # Запуск только на 127.0.0.1 (SSH-туннель / VPN)
+eterna web --public    # Запуск только с SSL (HTTPS)
+eterna web --insecure  # Запуск без SSL (для тестов)
 
 eterna status          # Статус системы
 eterna pw              # Показать пароль веб-панели

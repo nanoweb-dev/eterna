@@ -1,7 +1,7 @@
 {
   "name": "ETERNA",
   "short_name": "ETERNA",
-  "version": "v26.12.1",
+  "version": "v26.12.2",
   "description": "A lightweight Linux control environment for CLI & Web. The speed of a terminal, the power of a modern workspace.",
   "author": "Mikhail Kriya (nanoweb-dev)",
   "license": "LicenseRef-ETERNA",

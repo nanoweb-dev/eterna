@@ -37,7 +37,7 @@ _launch_frame() {
   if [ -f "$FRAME_DIR/launch.sh" ]; then
     tmux send-keys -t $SESSION "cd ~; clear; while true; do bash $FRAME_DIR/launch.sh \"$LANG_DIR\" \"$BASE_DIR\"; sleep 0.5; done" C-m
   elif [ -f "$FRAME_DIR/$LANG_DIR/content.md" ]; then
-    tmux send-keys -t $SESSION "cd ~; bash -c 'trap \"\" SIGINT SIGQUIT SIGTSTP; while true; do clear; export PAGER=less LESS=\"-r --mouse -+F -~\"; glow -s \"$_MD_THEME\" -w 75 -p \"$FRAME_DIR/$LANG_DIR/content.md\"; sleep 0.1; done'" C-m
+    tmux send-keys -t $SESSION "cd ~; bash -c 'trap \"\" SIGINT SIGQUIT SIGTSTP; while true; do clear; export PAGER=less LESS=\"-r -+F -~\"; glow -s \"$_MD_THEME\" -w 75 -p \"$FRAME_DIR/$LANG_DIR/content.md\"; sleep 0.1; done'" C-m
   elif [ -f "$FRAME_DIR/$LANG_DIR/content.txt" ]; then
     tmux send-keys -t $SESSION "cd ~; while true; do clear; cat \"$FRAME_DIR/$LANG_DIR/content.txt\"; read -r; done" C-m
   else
@@ -73,6 +73,9 @@ if ! tmux show-options -s terminal-features 2>/dev/null | grep -qF '*:RGB'; then
 fi
 # Passthrough disabled for security; hardened chafa preview is used
 tmux set-option -g allow-passthrough off 2>/dev/null || true
+# Suppress terminal bells (e.g. readline C-u in nnn-sync) so host OS does not beep
+tmux set-option -g bell-action none
+tmux set-option -g visual-bell off
 tmux set-option -g mouse on
 # Vi mode includes cursor character natively (lastex = ex + 1)
 tmux set-option -g mode-keys vi
@@ -81,22 +84,25 @@ tmux set-option -g mode-keys vi
 # header (tabs/path, y<2) and footer (filter/status, y>=h-2) clicks always pass through to NNN.
 _NNN_ACTIVE="#{&&:#{m:*NNN*,#{@custom_pane_title}},#{&&:#{!:#{pane_in_mode}},#{==:#{cursor_flag},0}}}"
 _NNN_BARS="#{||:#{e|<:#{mouse_y},2},#{e|>=:#{mouse_y},#{e|-:#{pane_height},2}}}"
-tmux bind-key -n MouseDown1Pane "run-shell -b \"$STACK_DIR/scripts/nnn-open.sh '#{pane_id}' 'LMB' '#{mouse_y}' '#{pane_active}'\" ; select-pane -t = ; if-shell -F -t = \"#{||:#{!:${_NNN_ACTIVE}},${_NNN_BARS}}\" \"if-shell -F -t = \\\"#{mouse_any_flag}\\\" \\\"send -M\\\"\""
-tmux bind-key -n SecondClick1Pane "if-shell -F -t = \"${_NNN_ACTIVE}\" \"run-shell \\\"rm -f /tmp/nnn-lmb-pending\\\" ; if-shell -F -t = \\\"${_NNN_BARS}\\\" \\\"if-shell -F -t = \\\\\\\"#{mouse_any_flag}\\\\\\\" \\\\\\\"send -M\\\\\\\"\\\" \\\"select-pane -t = ; run-shell \\\\\\\"$STACK_DIR/scripts/smart-click.sh '#{pane_id}' '#{mouse_x}' '#{mouse_y}'\\\\\\\"\\\"\" \"if-shell -F -t = \\\"#{mouse_any_flag}\\\" \\\"send -M\\\"\""
-tmux bind-key -n MouseDrag1Pane "if-shell -F -t = \"#{m:*NNN*,#{@custom_pane_title}}\" \"run-shell \\\"rm -f /tmp/nnn-lmb-pending\\\"\" ; if -F '#{mouse_any_flag}' 'send -M' 'copy-mode -M'"
-tmux bind-key -n DoubleClick1Pane "if-shell -F -t = \"#{!:${_NNN_ACTIVE}}\" \"select-pane -t = ; run-shell \\\"$STACK_DIR/scripts/smart-click.sh '#{pane_id}' '#{mouse_x}' '#{mouse_y}'\\\"\""
-# Right-click: parent directory in NNN listing mode, clipboard paste elsewhere (or in prompts)
-tmux bind-key -n MouseDown3Pane "select-pane -t = ; if-shell -F -t = \"#{&&:#{m:*NNN*,#{@custom_pane_title}},#{&&:#{!:#{pane_in_mode}},#{==:#{cursor_flag},0}}}\" \"run-shell \\\"$STACK_DIR/scripts/nnn-open.sh '#{pane_id}' 'Back'\\\"\" \"run-shell \\\"$STACK_DIR/scripts/auto-copy.sh paste '#{pane_id}'\\\"\""
+_YAZI_ACTIVE="#{&&:#{m:*YAZI*,#{@custom_pane_title}},#{&&:#{!:#{pane_in_mode}},#{&&:#{==:#{alternate_on},1},#{==:#{cursor_flag},0}}}}"
+_YAZI_BARS="#{||:#{e|<:#{mouse_y},1},#{e|>=:#{mouse_y},#{e|-:#{pane_height},1}}}"
+_YAZI_MID="#{&&:#{e|>=:#{mouse_x},#{e|/:#{pane_width},8}},#{&&:#{e|<:#{mouse_x},#{e|/:#{pane_width},2}},#{!:${_YAZI_BARS}}}}"
+tmux bind-key -n MouseDown1Pane "run-shell -b \"$STACK_DIR/scripts/nnn-open.sh '#{pane_id}' 'LMB' '#{mouse_y}' '#{pane_active}'\" ; if-shell -F -t = \"#{&&:${_YAZI_ACTIVE},${_YAZI_MID}}\" \"run-shell -b \\\"$STACK_DIR/scripts/yazi-click.sh '#{pane_id}' 'lmb' '#{pane_active}'\\\"\" ; select-pane -t = ; if-shell -F -t = \"#{&&:#{||:#{!:${_NNN_ACTIVE}},${_NNN_BARS}},#{||:#{!:${_YAZI_ACTIVE}},#{!:${_YAZI_MID}}}}\" \"if-shell -F -t = \\\"#{mouse_any_flag}\\\" \\\"send -M\\\"\""
+tmux bind-key -n SecondClick1Pane "if-shell -F -t = \"${_NNN_ACTIVE}\" \"run-shell \\\"rm -f /tmp/nnn-lmb-pending\\\" ; if-shell -F -t = \\\"${_NNN_BARS}\\\" \\\"if-shell -F -t = \\\\\\\"#{mouse_any_flag}\\\\\\\" \\\\\\\"send -M\\\\\\\"\\\" \\\"select-pane -t = ; run-shell \\\\\\\"$STACK_DIR/scripts/smart-click.sh '#{pane_id}' '#{mouse_x}' '#{mouse_y}'\\\\\\\"\\\"\" \"if-shell -F -t = \\\"#{&&:${_YAZI_ACTIVE},${_YAZI_MID}}\\\" \\\"send -M ; run-shell -b \\\\\\\"$STACK_DIR/scripts/yazi-click.sh '#{pane_id}' 'dbl'\\\\\\\"\\\" \\\"if-shell -F -t = \\\\\\\"#{mouse_any_flag}\\\\\\\" \\\\\\\"send -M\\\\\\\"\\\"\""
+tmux bind-key -n MouseDrag1Pane "if-shell -F -t = \"#{m:*NNN*,#{@custom_pane_title}}\" \"run-shell \\\"rm -f /tmp/nnn-lmb-pending\\\"\" ; if-shell -F -t = \"#{m:*YAZI*,#{@custom_pane_title}}\" \"run-shell \\\"rm -f /tmp/yazi-lmb-pending\\\"\" ; if -F '#{mouse_any_flag}' 'send -M' 'copy-mode -M'"
+tmux bind-key -n DoubleClick1Pane "if-shell -F -t = \"#{&&:#{!:${_NNN_ACTIVE}},#{!:#{&&:${_YAZI_ACTIVE},${_YAZI_MID}}}}\" \"select-pane -t = ; run-shell \\\"$STACK_DIR/scripts/smart-click.sh '#{pane_id}' '#{mouse_x}' '#{mouse_y}'\\\"\""
+# Right-click: parent directory in NNN/YAZI listing mode, clipboard paste elsewhere (or in prompts)
+tmux bind-key -n MouseDown3Pane "select-pane -t = ; if-shell -F -t = \"${_NNN_ACTIVE}\" \"run-shell \\\"$STACK_DIR/scripts/nnn-open.sh '#{pane_id}' 'Back'\\\"\" \"if-shell -F -t = \\\"${_YAZI_ACTIVE}\\\" \\\"send-keys Left\\\" \\\"run-shell \\\\\\\"$STACK_DIR/scripts/auto-copy.sh paste '#{pane_id}'\\\\\\\"\\\"\""
 for _ev in SecondClick3Pane TripleClick3Pane; do
-  tmux bind-key -n "$_ev" "if-shell -F -t = \"#{&&:#{m:*NNN*,#{@custom_pane_title}},#{&&:#{!:#{pane_in_mode}},#{==:#{cursor_flag},0}}}\" \"run-shell \\\"$STACK_DIR/scripts/nnn-open.sh '#{pane_id}' 'Back'\\\"\""
+  tmux bind-key -n "$_ev" "if-shell -F -t = \"${_NNN_ACTIVE}\" \"run-shell \\\"$STACK_DIR/scripts/nnn-open.sh '#{pane_id}' 'Back'\\\"\" \"if-shell -F -t = \\\"${_YAZI_ACTIVE}\\\" \\\"send-keys Left\\\"\""
 done
 # Middle-click (scroll press): open currently selected (>) item in NNN, or focus pane cleanly
 tmux bind-key -n MouseDown2Pane "select-pane -t = ; if-shell -F -t = \"#{&&:#{m:*NNN*,#{@custom_pane_title}},#{&&:#{!:#{pane_in_mode}},#{==:#{cursor_flag},0}}}\" \"run-shell \\\"$STACK_DIR/scripts/nnn-open.sh '#{pane_id}' 'Enter'\\\"\""
-for _ev in SecondClick2Pane TripleClick2Pane; do
+for _ev in DoubleClick2Pane SecondClick2Pane TripleClick2Pane MouseUp2Pane; do
   tmux bind-key -n "$_ev" "if-shell -F -t = \"#{&&:#{m:*NNN*,#{@custom_pane_title}},#{&&:#{!:#{pane_in_mode}},#{==:#{cursor_flag},0}}}\" \"run-shell \\\"$STACK_DIR/scripts/nnn-open.sh '#{pane_id}' 'Enter'\\\"\""
 done
-tmux bind-key -n WheelUpPane "select-pane -t = ; if-shell -F -t = \"#{||:#{alternate_on},#{pane_in_mode},#{mouse_any_flag}}\" \"send-keys -M\" \"copy-mode -e\""
-tmux bind-key -n WheelDownPane "select-pane -t = ; if-shell -F -t = \"#{||:#{alternate_on},#{pane_in_mode},#{mouse_any_flag}}\" \"send-keys -M\""
+tmux bind-key -n WheelUpPane "select-pane -t = ; if-shell -F -t = \"#{||:#{pane_in_mode},#{mouse_any_flag}}\" \"send-keys -M\" \"if-shell -F -t = \\\"#{alternate_on}\\\" \\\"send-keys -N 3 Up\\\" \\\"copy-mode -e\\\"\""
+tmux bind-key -n WheelDownPane "select-pane -t = ; if-shell -F -t = \"#{||:#{pane_in_mode},#{mouse_any_flag}}\" \"send-keys -M\" \"if-shell -F -t = \\\"#{alternate_on}\\\" \\\"send-keys -N 3 Down\\\"\""
 
 # Auto-copy on selection release; closes copy-mode immediately
 tmux bind-key -T copy-mode-vi MouseDragEnd1Pane send-keys -X copy-pipe-and-cancel "$STACK_DIR/scripts/auto-copy.sh '#{pane_id}' '#{mouse_x}' '#{mouse_y}' '#{client_name}'"
@@ -123,7 +129,7 @@ tmux bind-key -n KPEnter if-shell -F '#{&&:#{m:*NNN*,#{@custom_pane_title}},#{!:
 tmux bind-key -n Right if-shell -F '#{&&:#{m:*NNN*,#{@custom_pane_title}},#{!:#{pane_in_mode}}}' "run-shell \"$STACK_DIR/scripts/nnn-open.sh '#{pane_id}' 'Right'\"" "send-keys Right"
 # Map 'r' in NNN listing mode to single-item inline rename (C-r) instead of batch-rename temp file
 tmux bind-key -n r if-shell -F '#{&&:#{m:*NNN*,#{@custom_pane_title}},#{&&:#{!:#{pane_in_mode}},#{==:#{cursor_flag},0}}}' "send-keys C-r" "send-keys r"
-tmux set-option -g message-style "bg=${TMUX_MESSAGE_BG:-red},fg=${TMUX_MESSAGE_FG:-white}"
+tmux set-option -g message-style "bg=${TMUX_MESSAGE_BG:-red},fg=${TMUX_MESSAGE_FG:-white},fill=${TMUX_MESSAGE_BG:-red}"
 # GUARD: Differentiate C-x between Web (silent kill for reconnect) and CLI (y/n confirmation prompt)
 tmux bind-key -n C-x if-shell -F '#{==:#{@is_web},1}' 'kill-session' "confirm-before -p '$W_KILL_PROMPT' kill-session"
 # Tab & pane navigation shortcuts without prefix

@@ -18,6 +18,11 @@ export IGNOREEOF=1000
 unset VISUAL
 export EDITOR=~/.config/eterna/stack/core/wrappers/micro_wrapper.sh
 
+# Match web panel TrueColor palette for shell prompt inside ETERNA tmux sessions only
+if [ -n "${TMUX:-}" ] && [ -n "${PS1:-}" ]; then
+  PS1='\[\033[1;38;2;35;209;139m\]\u@\h\[\033[0m\]:\[\033[1;38;2;59;142;234m\]\w\[\033[0m\]\$ '
+fi
+
 # Terminal pager defaults (only set PAGER=bat when installed)
 if command -v bat >/dev/null 2>&1; then
   export PAGER=bat

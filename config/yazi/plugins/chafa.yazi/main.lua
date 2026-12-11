@@ -6,7 +6,7 @@ function M:peek(job)
 	local h = math.max(5, job.area.h)
 
 	local child, err = Command("chafa")
-		:args({
+		:arg({
 			"--probe", "off",
 			"--polite", "on",
 			"--passthrough", "none",
@@ -22,17 +22,17 @@ function M:peek(job)
 
 	if not child then
 		local text = ui.Text(string.format("Failed to start chafa: %s", err))
-		ya.preview_widgets(job, { text:area(job.area) })
+		ya.preview_widget(job, { text:area(job.area) })
 		return
 	end
 
 	local output, err = child:wait_with_output()
 	if output and output.stdout and #output.stdout > 0 then
 		local text = ui.Text.parse(output.stdout)
-		ya.preview_widgets(job, { text:area(job.area) })
+		ya.preview_widget(job, { text:area(job.area) })
 	elseif err then
 		local text = ui.Text(string.format("Chafa error: %s", err))
-		ya.preview_widgets(job, { text:area(job.area) })
+		ya.preview_widget(job, { text:area(job.area) })
 	end
 end
 

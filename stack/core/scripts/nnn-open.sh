@@ -57,6 +57,12 @@ fi
 CURSOR_FLAG=$(tmux display-message -t "$PANE_ID" -p '#{cursor_flag}' 2>/dev/null)
 [ "$CURSOR_FLAG" = "1" ] && forward_key
 
+# Right-click in NNN listing mode navigates to parent directory immediately
+if [ "$KEY" = "Back" ]; then
+    tmux send-keys -t "$PANE_ID" Left
+    exit 0
+fi
+
 nnn_resolve_cwd "$PANE_ID" || forward_key
 
 # For mouse clicks, briefly await nnn's render after send -M for "empty! edit/open with"
@@ -80,12 +86,6 @@ FIRST_LINE=$(printf '%s\n' "$SCREEN" | head -n 1)
 LAST_LINE=$(printf '%s\n' "$SCREEN" | sed '/^[[:space:]]*$/d' | tail -n 1 | sed 's/[[:space:]]*$//')
 if [[ ! "$LAST_LINE" =~ ^[0-9]+/[0-9]+ ]] && [[ "$LAST_LINE" == *\? || "$LAST_LINE" == *: ]]; then
     forward_key
-fi
-
-# Right-click in NNN listing mode navigates to parent directory
-if [ "$KEY" = "Back" ]; then
-    tmux send-keys -t "$PANE_ID" Left
-    exit 0
 fi
 
 HOVER_LINE=$(printf '%s\n' "$SCREEN" | grep '^>' | head -n 1 | sed 's/[[:space:]]*$//')

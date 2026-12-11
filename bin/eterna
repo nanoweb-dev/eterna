@@ -10,11 +10,26 @@
 #
 # The web panel (ttyd) invokes this script as: eterna cli [tab]
 
-ETERNA_VERSION="v26.12.1"
+ETERNA_VERSION="v26.12.2"
 SESSION="user_env"
 
 # Prepend ~/.local/bin so ETERNA fallback binaries (e.g. tmux >= 3.4) override older host packages
 [ -d "$HOME/.local/bin" ] && export PATH="$HOME/.local/bin:$PATH"
+
+# Internal tmux hook fast-path: re-apply terminal background and split proportions
+if [ "${1:-}" = "_on-attach" ]; then
+    _bg=$(tmux show-options -gv window-style 2>/dev/null | sed -n 's/.*bg=\([^,]*\).*/\1/p')
+    _bg="${_bg:-#1e1e1e}"
+    for _tty in $(tmux list-clients -F '#{client_tty}' 2>/dev/null); do
+        [ -w "$_tty" ] && printf '\033]11;%s\033\\' "$_bg" > "$_tty" 2>/dev/null || true
+    done
+    if [ "${2:-}" != "--bg-only" ]; then
+        for _w in 1 2 5; do
+            tmux resize-pane -t "${SESSION}:${_w}.0" -y 60% 2>/dev/null || true
+        done
+    fi
+    exit 0
+fi
 
 # UI palette used by all user-facing output
 C_GRAY='\033[38;5;244m'
@@ -890,8 +905,10 @@ tmux set-option -s -a terminal-features 'xterm*:!ccolour,xterm*:!palette,*:!ccol
 tmux set-option -g allow-passthrough off 2>/dev/null || true
 # tmux set-option -ga update-environment TERM 2>/dev/null || true
 # tmux set-option -ga update-environment TERM_PROGRAM 2>/dev/null || true
-tmux set-hook -g client-attached "run-shell 'bash \"$STACK_DIR/scripts/on-attach.sh\" 2>/dev/null || true'"
-tmux set-hook -g client-resized  "run-shell 'bash \"$STACK_DIR/scripts/on-attach.sh\" 2>/dev/null || true'"
+tmux set-option -g focus-events on 2>/dev/null || true
+tmux set-hook -g client-attached "run-shell '\"$SCRIPT_DIR/eterna\" _on-attach 2>/dev/null || true'"
+tmux set-hook -g client-resized  "run-shell '\"$SCRIPT_DIR/eterna\" _on-attach 2>/dev/null || true'"
+tmux set-hook -g client-focus-in "run-shell '\"$SCRIPT_DIR/eterna\" _on-attach --bg-only 2>/dev/null || true'"
 
 # ── Tab naming and selection ─────────────────────────────────────────────────
 # Dynamic tab renaming (locale switch without a session restart).

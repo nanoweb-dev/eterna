@@ -126,13 +126,32 @@ for arg in "$@"; do
     fi
 done
 
+UI_DIR="$(dirname "$SCRIPT_DIR")/ui"
+
+if ! command -v ttyd &>/dev/null; then
+    echo -e "\n  ${C_RED}⚠️ ttyd is not installed.${C_RESET} Please run install.sh again.\n"
+    exit 1
+fi
+
+PORT=9009
+
+CERT_SCRIPT=""
+for _c in "$SCRIPT_DIR/../config/cert/cert.sh" "$HOME/.config/eterna/config/cert/cert.sh"; do
+    if [ -f "$_c" ]; then CERT_SCRIPT="$_c"; break; fi
+done
+
+PUB_IP=""
+if [ -n "$CERT_SCRIPT" ]; then
+    PUB_IP="$(bash "$CERT_SCRIPT" detect-ip 2>/dev/null || true)"
+fi
+
 if [ -z "$LOCAL_MODE" ] && [ "$ALLOW_INSECURE" != "true" ]; then
     _saved_web_mode="$(_read_web_mode)"
     if [ "$_saved_web_mode" = "local" ]; then
         LOCAL_MODE=true
     elif [ "$_saved_web_mode" = "public" ]; then
         LOCAL_MODE=false
-    elif [ -t 0 ] && ! pgrep -f "ttyd -p 9009" >/dev/null; then
+    elif [ -n "$PUB_IP" ] && [ -t 0 ] && ! pgrep -f "ttyd -p 9009" >/dev/null; then
         echo -e "\n  🌐 Web Panel Mode:\n"
         echo -e "  1) Public   ${C_GRAY}(HTTPS on port 9009, external access)${C_RESET}"
         echo -e "  2) Local    ${C_GRAY}(127.0.0.1:9009 only, SSH tunnel / VPN)${C_RESET}\n"
@@ -150,21 +169,7 @@ if [ -z "$LOCAL_MODE" ] && [ "$ALLOW_INSECURE" != "true" ]; then
 fi
 LOCAL_MODE="${LOCAL_MODE:-false}"
 
-UI_DIR="$(dirname "$SCRIPT_DIR")/ui"
-
-if ! command -v ttyd &>/dev/null; then
-    echo -e "\n  ${C_RED}⚠️ ttyd is not installed.${C_RESET} Please run install.sh again.\n"
-    exit 1
-fi
-
-PORT=9009
-
 # ── Check SSL / HTTPS certificate ───────────────────────────────────────────
-CERT_SCRIPT=""
-for _c in "$SCRIPT_DIR/../config/cert/cert.sh" "$HOME/.config/eterna/config/cert/cert.sh"; do
-    if [ -f "$_c" ]; then CERT_SCRIPT="$_c"; break; fi
-done
-
 SSL_FLAGS=()
 IS_SSL=false
 DOMAIN="localhost"
@@ -176,12 +181,6 @@ if [ "$LOCAL_MODE" != "true" ] && [ -n "$CERT_SCRIPT" ]; then
         DOMAIN="$(bash "$CERT_SCRIPT" get-domain 2>/dev/null || echo "localhost")"
         IS_SSL=true
     fi
-fi
-
-# Check if running on a public VDS/server
-PUB_IP=""
-if [ -n "$CERT_SCRIPT" ]; then
-    PUB_IP="$(bash "$CERT_SCRIPT" detect-ip 2>/dev/null || true)"
 fi
 
 _DID_CERT_SETUP=0

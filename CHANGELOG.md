@@ -15,16 +15,20 @@ AGENT INSTRUCTIONS — STRICT CHANGELOG POLICY:
 
 ## [Unreleased]
 
+## [v26.12.2] - 2026-12-11
+
 ### Added
 - Unattended `--silent` installer flag for zero-prompt core/minimal deployments.
-- DiceWare passphrase generation option for new sudo users in the node setup wizard.
+- DiceWare passphrase generation option and automatic SSH key migration for new sudo users in the node setup wizard.
 - Standalone `sshmon` CLI monitor for live SSH sessions and failed authentication tracking.
 
 ### Security
 - Loopback-only web panel mode (`eterna web --local`) binding `127.0.0.1:9009` for SSH tunnel/VPN access with persistent `WEB_MODE` setting.
+- Explicit `[y/N]` confirmation guards before disabling root login or password authentication.
 
 ### Fixed
 - Prepend `~/.local/bin` to `PATH` across installer and pane scripts so bundled `tmux` overrides older host versions.
+- Yazi v26.9.1 image preview and mouse navigation compatibility.
 
 ## [v26.12.1] - 2026-12-06
 

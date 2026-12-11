@@ -20,7 +20,7 @@ while true; do
   echo -e "  ${C_CODE_BG}${C_CODE_FG} yazi ${C_RESET} ${C_GRAY}— быстрый и мощный файловый менеджер.${C_RESET}"
   echo ""
 
-  echo -e "  ${C_GRAY}Мышь: ЛКМ — навигация, скролл${C_RESET}"
+  echo -e "  ${C_GRAY}Мышь: ЛКМ — открыть, ПКМ — назад, скролл${C_RESET}"
   echo ""
   echo -e "  ${C_GRAY}Горячие клавиши:${C_RESET}"
   echo -e "  ${C_GRAY}[↑] [↓] [←] [→]     — Навигация${C_RESET}"

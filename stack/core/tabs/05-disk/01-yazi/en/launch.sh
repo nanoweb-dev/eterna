@@ -20,7 +20,7 @@ while true; do
   echo -e "  ${C_CODE_BG}${C_CODE_FG} yazi ${C_RESET} ${C_GRAY}— fast and powerful file manager.${C_RESET}"
   echo ""
 
-  echo -e "  ${C_GRAY}Mouse: LMB — navigate, scroll${C_RESET}"
+  echo -e "  ${C_GRAY}Mouse: LMB — open, RMB — back, scroll${C_RESET}"
   echo ""
   echo -e "  ${C_GRAY}Hotkeys:${C_RESET}"
   echo -e "  ${C_GRAY}[↑] [↓] [←] [→]     — Navigation${C_RESET}"

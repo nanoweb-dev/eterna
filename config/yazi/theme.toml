@@ -1,10 +1,10 @@
 # Adapted from Catppuccin Mocha (MIT License) — see LICENSES/catppuccin-MIT.txt
-[manager]
+[mgr]
 # Current directory title
 cwd = { fg = "#585b70" }
 
 # Hovered entry
-hovered         = { fg = "#cdd6f4", bg = "#45475a", bold = true }
+hovered         = { fg = "#000000", bg = "#4fb088", bold = true }
 
 # Operation markers
 marker_copied   = { fg = "#a6e3a1", bg = "#a6e3a1" }
@@ -14,6 +14,25 @@ marker_selected = { fg = "#cba6f7", bg = "#cba6f7" }
 # Muted borders
 border_symbol = "│"
 border_style  = { fg = "#585b70" }
+
+[indicator]
+parent  = { fg = "#000000", bg = "#4fb088", bold = true }
+current = { fg = "#000000", bg = "#4fb088", bold = true }
+preview = { fg = "#000000", bg = "#4fb088", bold = true }
+padding = { open = " ", close = " " }
+
+[icon]
+prepend_dirs = [
+	{ name = "Downloads", text = "󰉍", fg = "#4fb088" },
+	{ name = "Desktop",   text = "󰧨", fg = "#4fb088" },
+	{ name = "Documents", text = "󰈙", fg = "#4fb088" },
+	{ name = "Pictures",  text = "󰉏", fg = "#4fb088" },
+	{ name = "Videos",    text = "󰕧", fg = "#4fb088" },
+	{ name = "Music",     text = "󱍙", fg = "#4fb088" },
+]
+prepend_conds = [
+	{ if = "dir", text = "", fg = "#4fb088" },
+]
 
 [mode]
 normal_main = { fg = "#000000", bg = "#23D18B", bold = true }
@@ -32,7 +51,7 @@ progress_error  = { fg = "#ffffff", bg = "#f38ba8", bold = true }
 [filetype]
 rules = [
 	# Directories
-	{ mime = "inode/directory", fg = "#4fb088", bold = true },
+	{ url = "*/", fg = "#4fb088", bold = true },
 	
 	# Archives
 	{ mime = "application/zip", fg = "#f38ba8" },
@@ -50,11 +69,11 @@ rules = [
 	{ mime = "audio/*", fg = "#f9e2af" },
 	
 	# Shell scripts
-	{ name = "*.sh", fg = "#a6e3a1", bold = true },
+	{ url = "*.sh", fg = "#a6e3a1", bold = true },
 	
 	# Text files
 	{ mime = "text/*", fg = "#cdd6f4" },
 	
 	# Fallback
-	{ name = "*", fg = "#cdd6f4" }
+	{ url = "*", fg = "#cdd6f4" }
 ]
