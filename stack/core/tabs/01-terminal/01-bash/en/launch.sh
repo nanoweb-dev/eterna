@@ -466,7 +466,11 @@ while true; do
           SUDO_GRP="wheel"
         fi
         USER_CREATED=0
-        if _priv useradd -m -s /bin/bash "$NEW_USER" && _priv usermod -aG "$SUDO_GRP" "$NEW_USER"; then
+        _GRP_ARGS=()
+        if getent group "$NEW_USER" >/dev/null 2>&1; then
+          _GRP_ARGS=(-g "$NEW_USER")
+        fi
+        if _priv useradd -m -s /bin/bash "${_GRP_ARGS[@]}" "$NEW_USER" && _priv usermod -aG "$SUDO_GRP" "$NEW_USER"; then
           USER_CREATED=1
         fi
 
@@ -611,7 +615,7 @@ while true; do
         1)
           echo ""
           echo -e "  ${C_YELLOW}Paste public key string ${C_GRAY}(ssh-ed25519 AAAA...)${C_YELLOW} and press Enter:${C_RESET}"
-          echo -e "  ${C_GRAY}ℹ To copy/paste from your PC clipboard, use Ctrl + Shift + V (or Shift + Right-click).${C_RESET}"
+          echo -e "  ${C_GRAY}ℹ Paste from PC clipboard: Ctrl + Shift + V (or Shift + Right-click).${C_RESET}"
           read -e -p "> " -r PUBKEY_STR
           PUBKEY_STR=$(echo "$PUBKEY_STR" | xargs)
           if [[ "$PUBKEY_STR" =~ ^(ssh-|ecdsa-|sk-) ]]; then
@@ -751,14 +755,23 @@ while true; do
       echo -e "       ${C_CYAN}ssh -p $ACTIVE_PORT $TEST_USER@$NODE_IP${C_RESET}"
       echo -e "    ${C_BOLD}4.${C_RESET} Confirm login succeeds via SSH key (without server password prompt)."
       echo -e "       ${C_GRAY}If your key has a passphrase — SSH will ask for it first.${C_RESET}"
-      echo -e "    ${C_BOLD}5.${C_RESET} Verify sudo rights: '${C_BOLD}sudo whoami${C_RESET}' → '${C_GREEN}root${C_RESET}'."
-      echo -e "       ${C_GRAY}Here it will ask for your node user's password (set for sudo).${C_RESET}"
+      echo -e "    ${C_BOLD}5.${C_RESET} Verify sudo rights: '${C_CYAN}sudo whoami${C_RESET}' → '${C_GREEN}root${C_RESET}'."
+      echo -e "       ${C_GRAY}Here it will ask for your node user's password (previously set for sudo).${C_RESET}"
       echo -e "    ${C_BOLD}6.${C_RESET} Once verified, proceed to steps 5, 6, 7, and 8."
       ;;
     5)
       clear
       echo ""
       echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🚫 PROHIBIT DIRECT ROOT LOGIN ${C_RESET}"
+      echo ""
+      _CUR_ROOT="$(get_ssh_param "PermitRootLogin")"
+      if [ "$_CUR_ROOT" = "no" ]; then
+        echo -e "  ${C_GRAY}Current mode:${C_RESET} ${C_GREEN}no (direct root login disabled)${C_RESET}"
+      elif [ "$_CUR_ROOT" = "prohibit-password" ] || [ "$_CUR_ROOT" = "without-password" ]; then
+        echo -e "  ${C_GRAY}Current mode:${C_RESET} ${C_GREEN}prohibit-password (key-only)${C_RESET}"
+      else
+        echo -e "  ${C_GRAY}Current mode:${C_RESET} ${C_YELLOW}${_CUR_ROOT:-yes} (direct login allowed)${C_RESET}"
+      fi
       echo ""
       # Guard: ensure at least one non-root sudo user exists and has an SSH key
       HAS_SUDO=0
@@ -783,7 +796,7 @@ while true; do
         echo -e "  ${C_GRAY}Create a sudo user first (option 2).${C_RESET}"
         echo ""
         echo -ne "  Are you sure you want to proceed? ${C_GRAY}[y/N]${C_RESET}: "
-        read -e -r CONFIRM_ROOT
+        read -r CONFIRM_ROOT
         case "${CONFIRM_ROOT,,}" in
           y|yes) _CONFIRMED=1 ;;
           *) _DO_APPLY=0 ;;
@@ -794,7 +807,7 @@ while true; do
         echo -e "  ${C_GRAY}Add a key to a sudo user first (option 3).${C_RESET}"
         echo ""
         echo -ne "  Continue disabling root login? ${C_GRAY}[y/N]${C_RESET}: "
-        read -e -r CONFIRM_ROOT
+        read -r CONFIRM_ROOT
         case "${CONFIRM_ROOT,,}" in
           y|yes) _CONFIRMED=1 ;;
           *) _DO_APPLY=0 ;;
@@ -805,18 +818,22 @@ while true; do
         echo ""
         echo -e "  ${C_GRAY}ℹ Setting not selected.${C_RESET}"
       else
+        _M1=""
+        _M2=""
+        [ "$_CUR_ROOT" = "prohibit-password" ] || [ "$_CUR_ROOT" = "without-password" ] && _M1=" ${C_GREEN}[active]${C_RESET}"
+        [ "$_CUR_ROOT" = "no" ] && _M2=" ${C_GREEN}[active]${C_RESET}"
         echo -e "  ${C_GRAY}Select root login restriction mode:${C_RESET}"
-        echo -e "  ${C_GREEN}1)${C_RESET} prohibit-password ${C_GRAY}(block root password, allow key login)${C_RESET}"
-        echo -e "  ${C_GREEN}2)${C_RESET} no                ${C_GRAY}(prohibit all direct root logins)${C_RESET}"
+        echo -e "  ${C_GREEN}1)${C_RESET} prohibit-password ${C_GRAY}(block root password, allow key login)${C_RESET}${_M1}"
+        echo -e "  ${C_GREEN}2)${C_RESET} no                ${C_GRAY}(prohibit all direct root logins)${C_RESET}${_M2}"
         echo ""
         echo -ne "  Your choice ${C_GRAY}[1/2, default: 2]${C_RESET}: "
-        read -e -r ROOT_CHOICE
+        read -r ROOT_CHOICE
         ROOT_CHOICE="${ROOT_CHOICE:-2}"
 
         if [ "$_CONFIRMED" -eq 0 ]; then
           echo ""
           echo -ne "  Apply root login restriction? ${C_GRAY}[y/N]${C_RESET}: "
-          read -e -r CONFIRM_ROOT
+          read -r CONFIRM_ROOT
           case "${CONFIRM_ROOT,,}" in
             y|yes) ;;
             *) _DO_APPLY=0 ;;
@@ -847,6 +864,13 @@ while true; do
       echo ""
       echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🔒 DISABLE PASSWORD AUTHENTICATION ${C_RESET}"
       echo ""
+      _CUR_PASS="$(get_ssh_param "PasswordAuthentication")"
+      if [ "$_CUR_PASS" = "no" ]; then
+        echo -e "  ${C_GRAY}Current status:${C_RESET} ${C_GREEN}Disabled (key-only access)${C_RESET}"
+      else
+        echo -e "  ${C_GRAY}Current status:${C_RESET} ${C_YELLOW}Enabled (${_CUR_PASS:-yes})${C_RESET}"
+      fi
+      echo ""
       # Guard: when root login is disabled, require at least one non-root /home/* key
       KEY_COUNT=0
       if [ "$(get_ssh_param "PermitRootLogin")" != "no" ] && [ -f "$HOME/.ssh/authorized_keys" ]; then
@@ -869,10 +893,10 @@ while true; do
         echo -e "  ${C_GRAY}Add an SSH key first (option 3) and verify login (option 4).${C_RESET}"
         echo ""
         echo -ne "  Are you really sure you want to proceed? ${C_GRAY}[y/N]${C_RESET}: "
-        read -e -r CONFIRM_PASS
+        read -r CONFIRM_PASS
       else
         echo -ne "  Disable password login (key-only access)? ${C_GRAY}[y/N]${C_RESET}: "
-        read -e -r CONFIRM_PASS
+        read -r CONFIRM_PASS
       fi
 
       case "${CONFIRM_PASS,,}" in
@@ -965,8 +989,11 @@ EOF
           echo -e "  ${C_GREEN}✔ SSH service restarted.${C_RESET}"
           echo -e "  ${C_GRAY}ℹ Active SSH connection remains uninterrupted.${C_RESET}"
           echo ""
+          echo -e "  ${C_GRAY}-----------------------------------------${C_RESET}"
+          echo ""
           echo -e "  ${C_YELLOW}⚠️ IMPORTANT: Do not close this session! Test login in a new tab:${C_RESET}"
           echo -e "     ${C_CYAN}ssh -p $ACTIVE_PORT $TEST_USER@$NODE_IP${C_RESET}"
+          echo ""
           echo -e "  ${C_YELLOW}⚠️ Save this command — access requires the new port and username.${C_RESET}"
           if [ "$ACTIVE_PORT" != "22" ]; then
             echo -e "  ${C_GRAY}ℹ If your cloud provider has an external firewall, open port $ACTIVE_PORT/tcp there too.${C_RESET}"
