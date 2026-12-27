@@ -433,6 +433,11 @@ tmux new-window -t $SESSION -n "$(_tab_name 12-git)"
 tmux set-window-option -t $SESSION:"$(_tab_name 12-git)" @raw_name "git"
 _launch_frame "$TAB/12-git/01-lazygit" "$(_pane_title 12-git/01-lazygit)"
 
+# Tab 16: IDE (ttt)
+tmux new-window -t $SESSION -n "$(_tab_name 16-ide)"
+tmux set-window-option -t $SESSION:"$(_tab_name 16-ide)" @raw_name "ide"
+_launch_frame "$TAB/16-ide/01-ttt" "$(_pane_title 16-ide/01-ttt)"
+
 # Tab 13: Docker
 tmux new-window -t $SESSION -n "$(_tab_name 13-docker)"
 tmux set-window-option -t $SESSION:"$(_tab_name 13-docker)" @raw_name "docker"
@@ -474,6 +479,7 @@ TAB_ORDER=(
   11-database
   10-api
   12-git
+  16-ide
   14-manual
 )
 

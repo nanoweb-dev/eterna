@@ -48,7 +48,7 @@ while true; do
   _reset_tty
   clear
   echo ""
-  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🔍 АУДИТ СИСТЕМЫ ${C_RESET}"
+  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🔬 АУДИТ СИСТЕМЫ ${C_RESET}"
   echo ""
   echo -e "  ${C_CODE_BG}${C_CODE_FG} lynis / nmap / testssl ${C_RESET} ${C_GRAY}— аудит безопасности ОС, портов и SSL.${C_RESET}"
   echo ""
@@ -62,7 +62,8 @@ while true; do
   echo -e "  ${C_GREEN}6)${C_RESET} Экспресс-аудит SSL / TLS      ${C_GRAY}(testssl.sh: быстрый скан)${C_RESET}"
   echo -e "  ${C_GREEN}7)${C_RESET} Глубокий аудит SSL / TLS      ${C_GRAY}(кастомный порт, отчёты HTML)${C_RESET}"
   echo -e "  ${C_GRAY}────────────────────────────────────────────────────────────${C_RESET}"
-  echo -e "  ${C_RED}8)${C_RESET} DevSecOps и защита (CVE)     ${C_GRAY}(Trivy, Nuclei, Ffuf, Патч)${C_RESET}"
+  echo -e "  ${C_RED}8)${C_RESET} DevSecOps и защита (CVE)      ${C_GRAY}(Trivy, Nuclei, Ffuf, Патчи)${C_RESET}"
+  echo -e "  ${C_RED}9)${C_RESET} Внешний след и периметр       ${C_GRAY}(Shodan, DNSBL, Nmap)${C_RESET}"
   echo ""
 
   CHOICE=""
@@ -70,7 +71,7 @@ while true; do
 
   case "$CHOICE" in
     clear|c|q|Q) continue ;;
-    1|2|3|4|5|6|7|8) ;;
+    1|2|3|4|5|6|7|8|9) ;;
     *) continue ;;
   esac
 
@@ -448,6 +449,134 @@ while true; do
         echo ""
         echo -e -n "${C_GRAY}Нажмите Enter для возврата...${C_RESET}" && read -e -r
       done
+      ;;
+    9)
+      clear
+      echo ""
+      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🌐 ВНЕШНИЙ СЛЕД И ПЕРИМЕТР (EXPOSURE) ${C_RESET}"
+      echo ""
+      echo -e "  ${C_GRAY}ℹ Ручной запуск: отправляет IP цели во внешние API (Shodan InternetDB, ipinfo.io).${C_RESET}"
+      echo -e "  ${C_GRAY}ℹ Сканируйте только свои серверы и удалённые ноды.${C_RESET}"
+      echo ""
+      echo -e "${C_YELLOW}IP или домен ноды ${C_GRAY}(Enter = текущий сервер):${C_RESET}"
+      read -e -p "> " TARGET_INPUT
+      [[ "$TARGET_INPUT" == "clear" || "$TARGET_INPUT" == "q" ]] && continue
+
+      TARGET_HOST="$TARGET_INPUT"
+      IS_SELF=false
+      if [ -z "$TARGET_INPUT" ]; then
+        IS_SELF=true
+        TARGET_IP="$(curl -4fsS --max-time 6 https://ipinfo.io/ip 2>/dev/null | tr -d '[:space:]')"
+      elif [[ "$TARGET_INPUT" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        TARGET_IP="$TARGET_INPUT"
+      else
+        TARGET_IP="$(getent ahostsv4 "$TARGET_INPUT" 2>/dev/null | awk 'NR==1{print $1}')"
+        [ -z "$TARGET_IP" ] && command -v dig &>/dev/null && TARGET_IP="$(dig +short A "$TARGET_INPUT" 2>/dev/null | grep -E '^[0-9]+\.' | head -n1)"
+      fi
+
+      if [ -z "$TARGET_IP" ] || ! [[ "$TARGET_IP" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        echo ""
+        echo -e "  ${C_RED}✖ Не удалось определить IPv4-адрес цели.${C_RESET}"
+        echo ""
+        echo -e -n "${C_GRAY}Нажмите Enter для возврата...${C_RESET}" && read -e -r
+        continue
+      fi
+
+      clear
+      echo ""
+      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🌐 ВНЕШНИЙ СЛЕД: ${TARGET_IP} ${C_RESET}"
+      echo ""
+      [ -n "$TARGET_HOST" ] && [ "$TARGET_HOST" != "$TARGET_IP" ] && echo -e "  ${C_GRAY}Домен:     ${C_RESET}${C_CYAN}${TARGET_HOST}${C_RESET}"
+
+      if [ "$IS_SELF" = true ]; then
+        SELF_V6="$(curl -6fsS --max-time 3 https://ipinfo.io/ip 2>/dev/null | tr -d '[:space:]')"
+        if [ -n "$SELF_V6" ]; then
+          echo -e "  ${C_GRAY}IPv6:      ${C_RESET}${C_YELLOW}${SELF_V6}${C_RESET} ${C_GRAY}(проверьте фаервол IPv6!)${C_RESET}"
+        else
+          echo -e "  ${C_GRAY}IPv6:      ${C_RESET}${C_GREEN}отсутствует / отключён${C_RESET}"
+        fi
+      fi
+
+      IPINFO_JSON="$(curl -fsS --max-time 6 "https://ipinfo.io/${TARGET_IP}/json" 2>/dev/null || true)"
+      SHODAN_JSON="$(curl -fsS --max-time 6 "https://internetdb.shodan.io/${TARGET_IP}" 2>/dev/null || true)"
+
+      _json_field() {
+        local json="$1" key="$2"
+        if command -v jq &>/dev/null; then
+          printf '%s' "$json" | jq -r "if .${key} == null then \"\" elif (.${key} | type) == \"array\" then (.${key} | join(\", \")) else .${key} end" 2>/dev/null
+        elif command -v python3 &>/dev/null; then
+          printf '%s' "$json" | python3 -c "import sys,json; d=json.load(sys.stdin); v=d.get('$key'); print(', '.join(map(str,v)) if isinstance(v,list) else ('' if v is None else v))" 2>/dev/null
+        fi
+      }
+
+      if [ -n "$IPINFO_JSON" ]; then
+        _org="$(_json_field "$IPINFO_JSON" "org")"
+        _loc="$(_json_field "$IPINFO_JSON" "country") $(_json_field "$IPINFO_JSON" "city")"
+        _ptr="$(_json_field "$IPINFO_JSON" "hostname")"
+        [ -n "$_org" ] && echo -e "  ${C_GRAY}ASN / Пров:${C_RESET} $_org"
+        [ -n "${_loc// /}" ] && echo -e "  ${C_GRAY}Локация:   ${C_RESET}$_loc"
+        [ -n "$_ptr" ] && echo -e "  ${C_GRAY}PTR / rDNS:${C_RESET} $_ptr"
+      fi
+
+      IFS=. read -r _a _b _c _d <<< "$TARGET_IP"
+      _dnsbl_host="${_d}.${_c}.${_b}.${_a}.zen.spamhaus.org"
+      _dnsbl=""
+      if command -v dig &>/dev/null; then
+        _dnsbl="$(dig +short +time=3 +tries=1 "$_dnsbl_host" 2>/dev/null | tr '\n' ' ' | sed 's/ *$//')"
+      elif command -v python3 &>/dev/null; then
+        _dnsbl="$(python3 -c "import socket; print(socket.gethostbyname('$_dnsbl_host'))" 2>/dev/null || true)"
+      fi
+      if [[ "$_dnsbl" == 127.255.255.* ]]; then
+        echo -e "  ${C_GRAY}DNSBL:     ${C_RESET}${C_GRAY}Пропущено (публичный DNS отклонён Spamhaus)${C_RESET}"
+      elif [ -n "$_dnsbl" ]; then
+        echo -e "  ${C_GRAY}DNSBL:     ${C_RESET}${C_RED}В списке Spamhaus (${_dnsbl})${C_RESET}"
+      else
+        echo -e "  ${C_GRAY}DNSBL:     ${C_RESET}${C_GREEN}Чисто (Spamhaus ZEN)${C_RESET}"
+      fi
+
+      echo ""
+      echo -e "  ${C_YELLOW}Shodan InternetDB (видимость из интернета):${C_RESET}"
+      if [ -z "$SHODAN_JSON" ] || [[ "$SHODAN_JSON" == *"No information available"* ]]; then
+        echo -e "  ${C_GREEN}✔ В базе Shodan открытых портов/уязвимостей не найдено.${C_RESET}"
+      else
+        _ports="$(_json_field "$SHODAN_JSON" "ports")"
+        _hosts="$(_json_field "$SHODAN_JSON" "hostnames")"
+        _tags="$(_json_field "$SHODAN_JSON" "tags")"
+        _vulns="$(_json_field "$SHODAN_JSON" "vulns")"
+        _cpes="$(_json_field "$SHODAN_JSON" "cpes")"
+        echo -e "  ${C_GRAY}Порты:     ${C_RESET}${C_CYAN}${_ports:-нет}${C_RESET}"
+        [ -n "$_hosts" ] && echo -e "  ${C_GRAY}Хосты:     ${C_RESET}$_hosts"
+        [ -n "$_tags" ]  && echo -e "  ${C_GRAY}Теги:      ${C_RESET}${C_YELLOW}$_tags${C_RESET}"
+        [ -n "$_cpes" ]  && echo -e "  ${C_GRAY}Сервисы:   ${C_RESET}$_cpes"
+        if [ -n "$_vulns" ]; then
+          echo -e "  ${C_GRAY}CVE:       ${C_RESET}${C_RED}$_vulns${C_RESET}"
+        else
+          echo -e "  ${C_GRAY}CVE:       ${C_RESET}${C_GREEN}Не обнаружено${C_RESET}"
+        fi
+      fi
+
+      echo ""
+      echo -e "${C_YELLOW}Активная проверка периметра снаружи (Nmap):${C_RESET}"
+      echo -e "  ${C_GREEN}1)${C_RESET} Топ-100 портов и сервисов    ${C_GRAY}(nmap -Pn --top-ports 100 ${TARGET_IP})${C_RESET}"
+      echo -e "  ${C_RED}2)${C_RESET} Тест уязвимостей и входа     ${C_GRAY}(nmap -Pn -sV --script vuln,auth)${C_RESET}"
+      echo -e "  ${C_GRAY}0)${C_RESET} Назад"
+      echo ""
+      read -e -p "Ваш выбор: " EXP_ACT
+      case "$EXP_ACT" in
+        1|2)
+          if ! command -v nmap &>/dev/null && [ -f "$INSTALLER_FILE" ]; then
+            eterna_install_tool "nmap" "pkg" "nmap" "nmap" || { sleep 2; continue; }
+          fi
+          echo ""
+          if [ "$EXP_ACT" = "1" ]; then
+            nmap -Pn -sV -T4 --top-ports 100 "$TARGET_IP"
+          else
+            nmap -Pn -sV -T4 --script vuln,auth "$TARGET_IP"
+          fi
+          echo ""
+          echo -e -n "${C_GRAY}Нажмите Enter для возврата...${C_RESET}" && read -e -r
+          ;;
+      esac
       ;;
   esac
 done

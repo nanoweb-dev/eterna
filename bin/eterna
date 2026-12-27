@@ -10,7 +10,7 @@
 #
 # The web panel (ttyd) invokes this script as: eterna cli [tab]
 
-ETERNA_VERSION="v26.12.2"
+ETERNA_VERSION="v26.12.4"
 SESSION="user_env"
 
 # Prepend ~/.local/bin so ETERNA fallback binaries (e.g. tmux >= 3.4) override older host packages
@@ -577,6 +577,11 @@ if [ "$CLIENT_LANG" = "reset" ] || [ "$CLIENT_LANG" = "--reset" ] || \
     pkill -u "$(id -u)" -9 -f "eterna cli" 2>/dev/null || true
 
     echo -e "\n  ${C_VIOLET}✔${C_RESET} ${C_GRAY}Session reset.${C_RESET}"
+    if [ "$2" = "-w" ] || [ "$2" = "--web" ] || [ "$2" = "web" ]; then
+        exec "$SCRIPT_DIR/eterna-web" "${@:3}"
+    elif [ "$2" = "cli" ]; then
+        exec "$0"
+    fi
     echo -e "  ${C_GRAY}Start console:${C_RESET}   ${C_BOLD}eterna${C_RESET}"
     echo -e "  ${C_GRAY}Start web panel:${C_RESET} ${C_BOLD}eterna -w${C_RESET}\n"
     exit 0
@@ -606,7 +611,7 @@ if [ "$CLIENT_LANG" = "stack" ]; then
     exit 0
 fi
 
-if [ "$CLIENT_LANG" = "locale" ]; then
+if [ "$CLIENT_LANG" = "locale" ] || [ "$CLIENT_LANG" = "lang" ]; then
     _load_settings
     LOCALE_NAME="$2"
     LOCALES_DIR="$BASE_DIR/stack/${STACK:-core}/locales"
@@ -838,7 +843,11 @@ if [ $? != 0 ]; then
   cd "$HOME" || true
 
   # Detached session with a placeholder window; setup.sh renames it later
-  tmux new-session -d -s $SESSION -c "$HOME" -n "tmp-init" -x 181 -y 46
+  _INIT_W=$(tput cols 2>/dev/null || echo 181)
+  _INIT_H=$(tput lines 2>/dev/null || echo 46)
+  [ "$_INIT_W" -ge 80 ] 2>/dev/null || _INIT_W=181
+  [ "$_INIT_H" -ge 24 ] 2>/dev/null || _INIT_H=46
+  tmux new-session -d -s $SESSION -c "$HOME" -n "tmp-init" -x "$_INIT_W" -y "$_INIT_H"
   # Clear the pane and drain buffered keystrokes so setup.sh starts clean
   tmux send-keys -t $SESSION "clear; stty -echo; timeout 3 cat > /dev/null; stty echo; echo -ne '\033[2K\r'" C-m
 
@@ -854,7 +863,7 @@ if [ $? != 0 ]; then
         _i=$(( (_i + 1) % 10 ))
         _wins=$(tmux list-windows -t "$SESSION" 2>/dev/null | wc -l)
         _wins=${_wins:-0}
-        _pct=$(( _wins * 100 / 15 ))
+        _pct=$(( _wins * 100 / 16 ))
         [ "$_pct" -gt 100 ] && _pct=100
         printf "\r\033[K  %b%s%b %s %b%d%%%b" "$C_NEON_GREEN" "$_f" "$C_RESET" "Loading ETERNA workspace..." "$C_GRAY" "$_pct" "$C_RESET"
         sleep 0.08

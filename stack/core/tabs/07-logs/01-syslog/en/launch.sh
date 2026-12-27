@@ -42,7 +42,7 @@ _pick_syslog() {
     elif [ "$sel" = "__MANUAL__" ]; then
       clear
       echo ""
-      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🪵 LOGS (LNAV SYSLOG) ${C_RESET}"
+      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🧾 LOGS (LNAV SYSLOG) ${C_RESET}"
       echo ""
       echo -e "  ${C_YELLOW}Manual system log path entry:${C_RESET}"
       echo -e "  ${C_GRAY}Enter path (e.g. /var/log/messages)${C_RESET}"
@@ -54,7 +54,7 @@ _pick_syslog() {
   else
     clear
     echo ""
-    echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🪵 LOGS (LNAV SYSLOG) ${C_RESET}"
+    echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🧾 LOGS (LNAV SYSLOG) ${C_RESET}"
     echo ""
     echo -e "  ${C_YELLOW}Manual system log path entry:${C_RESET}"
     echo -e "  ${C_GRAY}Enter path (e.g. /var/log/messages)${C_RESET}"
@@ -101,7 +101,7 @@ while true; do
       eterna_install_tool "lnav" "bin" "lnav" || { sleep 2; continue; }
     else
       echo ""
-      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🪵 LOGS (LNAV SYSLOG) ${C_RESET}"
+      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🧾 LOGS (LNAV SYSLOG) ${C_RESET}"
       echo ""
       echo -e "  ${C_RED}lnav utility is not installed.${C_RESET}"
       echo ""
@@ -124,7 +124,7 @@ while true; do
   # Educational / launch screen
   clear
   echo ""
-  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🪵 LOGS (LNAV SYSLOG) ${C_RESET}"
+  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🧾 LOGS (LNAV SYSLOG) ${C_RESET}"
   echo ""
   echo -e "  ${C_GREEN}✔${C_RESET} ${C_GRAY}Log source:${C_RESET} ${C_BOLD}$LABEL${C_RESET}"
   echo ""

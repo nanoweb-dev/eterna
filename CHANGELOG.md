@@ -6,14 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Calendar Versioning (CalVer)](https://calver.org/) (`vYY.MM.PATCH`).
 
 <!--
-AGENT INSTRUCTIONS — STRICT CHANGELOG POLICY:
+STRICT CHANGELOG POLICY:
 - Log ONLY major user-facing features, security updates (### Security), and critical architectural fixes.
-- STRICTLY FORBIDDEN: UI/visual tweaks, fonts, spacing, alignment, badge colors, prompt wording, cosmetic edits, or minor internal scripts.
-- Format: strictly 1 concise high-level line per entry, zero implementation details.
-- Maintain in-flight changes under ## [Unreleased] before release freeze.
+- STRICTLY FORBIDDEN: UI/visual tweaks, fonts, spacing, alignment, badge colors, prompt wording, cosmetic edits, minor internal scripts, ports, file/folder paths, CLI flags, or lists of internal sub-files.
+- Format: strictly 1 short user-level sentence per entry, ZERO implementation details or file paths.
+- Keep ## [Unreleased] lean (group related changes into 1 bullet instead of listing every commit).
 -->
 
 ## [Unreleased]
+
+## [v26.12.4] - 2026-12-28
+
+### Added
+- Isolated `eterna-ai` user manager with three privilege tiers and ephemeral SSH key generation.
+- Local-first AI agent documentation with gated reading workflow in `AI_PROTOCOL.md`.
+- Self-hosted `bore server` relay mode and connection diagnostics.
+- External exposure and perimeter audit (Shodan InternetDB, DNSBL, and Nmap) in the Security tab.
+
+## [v26.12.3] - 2026-12-23
+
+### Added
+- `AI_PROTOCOL.md` Zero-Trust single-tab `tmux` operational protocol for AI agents on live nodes.
+- Dedicated `16-ide` tab (`ttt` terminal IDE with `vscode-dark-plus` default theme) and `jq`, `yq`, `delta` CLI utilities.
+
+### Fixed
+- `.zip` archive extraction in lazy frame installer (`config/installer.sh`) and `xray x25519` public key parsing (`02-xray`).
+- Automatic UFW `9009/tcp` rule handling under WSL2 local web mode (`bin/eterna-web`).
 
 ## [v26.12.2] - 2026-12-11
 

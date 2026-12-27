@@ -51,7 +51,7 @@ while true; do
   _ARCH=$(uname -m)
   case "$_ARCH" in aarch64|arm64) _DOGGO_ARCH="aarch64" ;; *) _DOGGO_ARCH="x86_64" ;; esac
   eterna_install_tool "doggo" "bin" "doggo" \
-    "https://github.com/mr-karan/doggo/releases/download/v1.4.2/doggo-linux-${_DOGGO_ARCH}.tar.gz" "doggo" || continue
+    "https://github.com/mr-karan/doggo/releases/download/v1.5.0/doggo-linux-${_DOGGO_ARCH}.tar.gz" "doggo" || continue
 
   # Build command based on choice
   CMD=""

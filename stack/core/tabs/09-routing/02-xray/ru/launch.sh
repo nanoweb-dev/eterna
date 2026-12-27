@@ -335,7 +335,7 @@ _open_ufw_port() {
   local p="$1"
   if command -v ufw &>/dev/null && _priv ufw status 2>/dev/null | grep -q "Status: active"; then
     if ! _priv ufw status 2>/dev/null | grep -qE "(^|[[:space:]])${p}/tcp"; then
-      read -e -p "  Открыть порт ${p}/tcp в UFW? [Y/n]: " -r _ufw_ans
+      echo -e -n "  Открыть порт ${p}/tcp в UFW? ${C_GRAY}[Y/n]:${C_RESET} " && read -e -r _ufw_ans
       if [[ ! "$_ufw_ans" =~ ^[NnНн]$ ]]; then
         _priv ufw allow "${p}/tcp" >/dev/null 2>&1
         echo -e "  ${C_GREEN}✔ Порт ${p}/tcp открыт в UFW.${C_RESET}"
@@ -349,36 +349,99 @@ _print_client_guide() {
   echo ""
   echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 📱 НАСТРОЙКА КЛИЕНТА (V2RAYN / ДР.) ${C_RESET}"
   echo ""
-  echo -e "${C_YELLOW}1. Профили подключения:${C_RESET}"
+  echo -e "  ${C_GRAY}v2rayN  (Desktop): https://github.com/2dust/v2rayN/releases${C_RESET}"
+  echo -e "  ${C_GRAY}v2rayNG (Android): https://github.com/2dust/v2rayNG/releases${C_RESET}"
+  echo ""
+  echo -e "${C_YELLOW}1. Профили (основные настройки уже вшиты в ссылку):${C_RESET}"
   echo -e "  • ${C_BOLD}Базовый (TCP + Vision)${C_RESET} ${C_GRAY}— скорость, низкий пинг.${C_RESET}"
-  echo -e "  • ${C_BOLD}Защищённый (XHTTP)${C_RESET}     ${C_GRAY}— резервный транспорт для сложных сетей.${C_RESET}"
+  echo -e "  • ${C_BOLD}Защищённый (XHTTP)${C_RESET}     ${C_GRAY}— SplitHTTP уже в ссылке.${C_RESET}"
   echo ""
   echo -e "${C_YELLOW}2. Быстрый импорт (ссылка vless://):${C_RESET}"
   echo -e "  1. Пункт ${C_CYAN}[3]${C_RESET} → скопируйте нужную ссылку."
-  echo -e "  2. ${C_BOLD}Windows (v2rayN):${C_RESET} откройте окно → ${C_GREEN}Ctrl+V${C_RESET}."
-  echo -e "  3. ${C_BOLD}Android (v2rayNG / Happ):${C_RESET} ${C_GREEN}+${C_RESET} → ${C_GRAY}Импорт из буфера${C_RESET}."
-  echo -e "  4. ${C_BOLD}iOS / macOS:${C_RESET} ${C_GRAY}FoXray / Happ / Shadowrocket → Вставить.${C_RESET}"
+  echo -e "  2. ${C_BOLD}v2rayN (Desktop):${C_RESET} окно → ${C_GREEN}Ctrl+V${C_RESET}."
+  echo -e "  3. ${C_BOLD}v2rayNG (Android):${C_RESET} ${C_GREEN}+${C_RESET} → ${C_GRAY}Импорт из буфера${C_RESET}."
+  echo -e "  4. ${C_BOLD}iOS / macOS:${C_RESET} ${C_GRAY}Happ / FoXray / Shadowrocket → Вставить.${C_RESET}"
   echo ""
-  echo -e "${C_YELLOW}3. Обязательно выставить в v2rayN:${C_RESET}"
-  echo -e "  • ${C_BOLD}Core Type:${C_RESET} ${C_GRAY}2x клик по серверу → справа вверху → ${C_CYAN}Xray${C_RESET}"
-  echo -e "  • ${C_BOLD}Turn on Mux Multiplexing:${C_RESET} ${C_GRAY}ВЫКЛ${C_RESET}"
-  echo -e "  • ${C_BOLD}Весь трафик:${C_RESET} ${C_GRAY}внизу окна включить ${C_GREEN}Enable TUN${C_RESET} ${C_GRAY}(от админа)${C_RESET}"
-  echo -e "  • ${C_BOLD}Защищённый (XHTTP):${C_RESET} ${C_GRAY}v2rayN 7.x+ (Xray 24.9+)${C_RESET}"
-  echo -e "    ${C_GRAY}Настройки → Core: Basic → Fragment → ВКЛ${C_RESET}"
-  echo -e "  • ${C_BOLD}Время:${C_RESET} ${C_GRAY}часы ноды и клиента должны совпадать (±90 сек).${C_RESET}"
+  echo -e "${C_YELLOW}3. Что обязательно выставить в клиенте:${C_RESET}"
+  echo -e "  • ${C_BOLD}Core Type:${C_RESET} ${C_GRAY}2x клик по профилю → ${C_CYAN}Xray${C_RESET}"
+  echo -e "  • ${C_BOLD}Мультиплексирование:${C_RESET} ${C_RED}ВЫКЛ${C_RESET} ${C_GRAY}(в v2rayNG: Настройки ядра → Мультиплексирование)${C_RESET}"
+  echo -e "  • ${C_BOLD}Весь трафик:${C_RESET} ${C_GREEN}Enable TUN${C_GRAY} внизу (v2rayN от админа) / ${C_GREEN}Режим: VPN${C_GRAY} (v2rayNG).${C_RESET}"
+  echo -e "  • ${C_BOLD}Фрагментирование (против DPI / для XHTTP):${C_RESET} ${C_GREEN}ВКЛ${C_RESET} ${C_GRAY}(tlshello)${C_RESET}"
+  echo -e "    ${C_GRAY}v2rayN:  Настройки → Core: Basic → Fragment → ВКЛ${C_RESET}"
+  echo -e "    ${C_GRAY}v2rayNG: Настройки → Настройки ядра → Настройки фрагментирования → ВКЛ${C_RESET}"
+  echo -e "  • ${C_BOLD}Время:${C_RESET} ${C_GRAY}часы ноды и устройства совпадают (±90 сек).${C_RESET}"
   echo ""
-  echo -e "${C_YELLOW}4. Готовый JSON (если ссылка не проходит):${C_RESET}"
-  echo -e "  Файлы: ${C_CYAN}~/.local/xray/client*.json${C_RESET} ${C_GRAY}(или копия в пункте [3])${C_RESET}"
-  echo -e "  В v2rayN: ${C_GRAY}Серверы → Добавить кастомный конфиг → файл.${C_RESET}"
-  echo -e "  ${C_GRAY}(Внутри: SOCKS 10808, HTTP 10809, Padding + Fragment).${C_RESET}"
+  echo -e "${C_GRAY}-----------------------------------------${C_RESET}"
+}
+
+_show_keys_screen() {
+  local mode="${1:-menu}" started="${2:-0}"
+  clear
   echo ""
+  if [ "$mode" = "wizard" ]; then
+    echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} ✔ ПРОФИЛЬ XRAY СОЗДАН ${C_RESET}"
+    echo ""
+    if [ "$started" -eq 1 ]; then
+      echo -e "  ${C_GREEN}✔ Шлюз Xray запущен (автозапуск настроен).${C_RESET}"
+    else
+      echo -e "  ${C_RED}❌ Ошибка запуска. Проверьте логи (пункт 6).${C_RESET}"
+    fi
+    echo -e "  ${C_GRAY}ℹ Ключи всегда доступны в пункте [3].${C_RESET}"
+  else
+    echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🔗 КЛЮЧИ И ФАЙЛЫ ПОДКЛЮЧЕНИЯ ${C_RESET}"
+  fi
+  echo ""
+  local JSON_FILES=()
+  if [ -f "$LINK_FILE" ] && [ -s "$LINK_FILE" ]; then
+    if [ "$mode" != "wizard" ]; then
+      echo -e "  ${C_GREEN}✔ Конфигурация успешно настроена.${C_RESET}"
+      echo -e "  ${C_GRAY}ℹ В это меню всегда можно вернуться для копирования.${C_RESET}"
+      echo ""
+    fi
+    echo -e "${C_YELLOW}Ссылки для импорта (Ctrl+V в v2rayN / v2rayNG):${C_RESET}"
+    while IFS= read -r lk; do
+      [ -n "$lk" ] && echo -e "${C_CYAN_BOLD}${lk}${C_RESET}" && echo ""
+    done < "$LINK_FILE"
+    echo -e "${C_YELLOW}Готовые клиентские JSON (Custom Config):${C_RESET}"
+    local _ji=1
+    for jf in "$XRAY_DIR"/client*.json; do
+      if [ -f "$jf" ]; then
+        JSON_FILES+=("$jf")
+        echo -e "  ${C_GREEN}${_ji})${C_RESET} $(basename "$jf") ${C_GRAY}(${jf})${C_RESET}"
+        ((_ji++))
+      fi
+    done
+  else
+    echo -e "  ${C_YELLOW}Профиль не создан. Запустите мастер (пункт 2).${C_RESET}"
+  fi
+  echo ""
+  echo -e "  ${C_GRAY}ℹ Программы и настройка клиентов: пункт [4].${C_RESET}"
+  echo ""
+  echo -e "${C_GRAY}-----------------------------------------${C_RESET}"
+  if [ "${#JSON_FILES[@]}" -gt 0 ]; then
+    local _jch=""
+    echo -e -n "Показать JSON ${C_GRAY}[1-${#JSON_FILES[@]}]${C_RESET} или ${C_GRAY}Enter${C_RESET} — в меню: " && read -e -r _jch
+    if [[ "$_jch" =~ ^[0-9]+$ ]] && [ "$_jch" -ge 1 ] && [ "$_jch" -le "${#JSON_FILES[@]}" ]; then
+      local _sel_json="${JSON_FILES[$((_jch - 1))]}"
+      clear
+      echo ""
+      echo -e "  ${C_CYAN}$(basename "$_sel_json"):${C_RESET}"
+      echo ""
+      cat "$_sel_json"
+      echo ""
+      echo -e "${C_GRAY}-----------------------------------------${C_RESET}"
+      echo -e -n "${C_GRAY}Нажмите Enter для возврата в меню...${C_RESET}" && read -e -r
+    fi
+  else
+    echo -e -n "${C_GRAY}Нажмите Enter для возврата в меню...${C_RESET}" && read -e -r
+  fi
 }
 
 while true; do
   _reset_tty
   clear
   echo ""
-  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🔒 ШИФРОВАННЫЙ ШЛЮЗ (XRAY) ${C_RESET}"
+  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🥷 ШИФРОВАННЫЙ ШЛЮЗ (XRAY) ${C_RESET}"
   echo ""
   echo -e "  ${C_CODE_BG}${C_CODE_FG} xray-core ${C_RESET} ${C_GRAY}— сетевой шлюз (VLESS, TLS/Reality, XHTTP).${C_RESET}"
   echo ""
@@ -390,7 +453,7 @@ while true; do
   fi
   if [ -f "$LINK_FILE" ] && [ -s "$LINK_FILE" ]; then
     _cnt=$(grep -c '^vless://' "$LINK_FILE" 2>/dev/null || echo 0)
-    echo -e "  ${C_GRAY}Профиль:${C_RESET} ${C_GREEN}Готов (ссылок: ${_cnt}, см. пункт 3)${C_RESET}"
+    echo -e "  ${C_GRAY}Профиль: Готов (ссылок: ${_cnt}, см. пункт 3)${C_RESET}"
   else
     echo -e "  ${C_GRAY}Профиль:${C_RESET} ${C_GRAY}Не настроен${C_RESET}"
   fi
@@ -399,8 +462,10 @@ while true; do
   echo -e "${C_YELLOW}Выберите действие:${C_RESET}"
   if _is_running; then
     echo -e "  ${C_GREEN}1)${C_RESET} Остановить"
-  else
+  elif [ -f "$CONFIG_FILE" ]; then
     echo -e "  ${C_GREEN}1)${C_RESET} Запустить"
+  else
+    echo -e "  ${C_GRAY}1) Запустить${C_RESET}"
   fi
   echo -e "  ${C_GREEN}2)${C_RESET} Настроить шлюз ${C_GRAY}(мастер TLS/Reality)${C_RESET}"
   echo -e "  ${C_GREEN}3)${C_RESET} Ключи и файлы подключения ${C_GRAY}(vless:// и JSON)${C_RESET}"
@@ -423,7 +488,7 @@ while true; do
     [ "$_ARCH" = "aarch64" ] && _ARCH_XRAY="arm64-v8a" || _ARCH_XRAY="64"
     if [ -f "$INSTALLER_FILE" ]; then
       eterna_install_tool "xray" "bin" "xray" \
-        "https://github.com/XTLS/Xray-core/releases/download/v26.11.9/Xray-linux-${_ARCH_XRAY}.zip" \
+        "https://github.com/XTLS/Xray-core/releases/download/v26.12.22/Xray-linux-${_ARCH_XRAY}.zip" \
         "xray" || { sleep 2; continue; }
     fi
   fi
@@ -432,10 +497,10 @@ while true; do
     2)
       clear
       echo ""
-      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🔒 МАСТЕР НАСТРОЙКИ XRAY ${C_RESET}"
+      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🥷 МАСТЕР НАСТРОЙКИ XRAY ${C_RESET}"
       echo ""
 
-      while true; do
+while true; do
         echo -e "${C_YELLOW}1. Порт шлюза ${C_GRAY}[по умолчанию: 443]:${C_RESET}"
         read -e -p "> " PORT
         PORT=$(_trim_ws "$PORT")
@@ -456,15 +521,14 @@ while true; do
       fi
 
       echo ""
-      echo -e "${C_GRAY}Определение внешнего IP ноды...${C_RESET}"
       AUTO_IP=$(curl -s4 --connect-timeout 3 https://ifconfig.me 2>/dev/null || curl -s4 --connect-timeout 3 https://api.ipify.org 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}')
       AUTO_IP=$(_trim_ws "$AUTO_IP")
 
-      while true; do
+while true; do
         if [ -n "$AUTO_IP" ]; then
-          echo -e "${C_YELLOW}2. Внешний IP ноды ${C_GRAY}[по умолчанию: $AUTO_IP]:${C_RESET}"
+          echo -e "${C_YELLOW}2. Внешний IP этой ноды ${C_GRAY}[по умолчанию: $AUTO_IP]:${C_RESET}"
         else
-          echo -e "${C_YELLOW}2. Внешний IP или домен ноды:${C_RESET}"
+          echo -e "${C_YELLOW}2. Внешний IP или домен этой ноды:${C_RESET}"
         fi
         read -e -p "> " SERVER_IP
         SERVER_IP=$(_trim_ws "$SERVER_IP")
@@ -482,28 +546,28 @@ while true; do
 
       echo ""
       echo -e "${C_YELLOW}3. Домен маскировки TLS (SNI):${C_RESET}"
-      echo -e "  ${C_GREEN}1)${C_RESET} dl.google.com        ${C_GRAY}(универсальный)${C_RESET}"
-      echo -e "  ${C_GREEN}2)${C_RESET} swdist.apple.com     ${C_GRAY}(Apple CDN)${C_RESET}"
-      echo -e "  ${C_GREEN}3)${C_RESET} www.microsoft.com    ${C_GRAY}(Microsoft)${C_RESET}"
-      echo -e "  ${C_GREEN}4)${C_RESET} addons.mozilla.org   ${C_GRAY}(Mozilla CDN)${C_RESET}"
-      echo -e "  ${C_GREEN}5)${C_RESET} Ввести свой домен   ${C_GRAY}(проверка TLS 1.3)${C_RESET}"
+      echo -e "  ${C_GREEN}1)${C_RESET} swdist.apple.com     ${C_GRAY}(универсальный, EU/US/Asia)${C_RESET}"
+      echo -e "  ${C_GREEN}2)${C_RESET} dl.google.com        ${C_GRAY}(Европа / Google CDN)${C_RESET}"
+      echo -e "  ${C_GREEN}3)${C_RESET} www.microsoft.com    ${C_GRAY}(Азия, HK / Microsoft)${C_RESET}"
+      echo -e "  ${C_GREEN}4)${C_RESET} apps.apple.com       ${C_GRAY}(Азия, HK / Apple Store)${C_RESET}"
+      echo -e "  ${C_GRAY}5) Ввести свой домен${C_RESET}"
       echo ""
       SNI=""
-      while true; do
+while true; do
         SNI_CHOICE=""
-        read -e -p "Ваш выбор [по умолчанию: 1]: " SNI_CHOICE
+        echo -e -n "Ваш выбор ${C_GRAY}[по умолчанию: 1]:${C_RESET} " && read -e -r SNI_CHOICE
         SNI_CHOICE=$(_trim_ws "$SNI_CHOICE")
         [[ "$SNI_CHOICE" =~ ^(clear|c|q|Q)$ ]] && continue 2
         [ -z "$SNI_CHOICE" ] && SNI_CHOICE="1"
         case "$SNI_CHOICE" in
-          1) SNI="dl.google.com"; break ;;
-          2) SNI="swdist.apple.com"; break ;;
+          1) SNI="swdist.apple.com"; break ;;
+          2) SNI="dl.google.com"; break ;;
           3) SNI="www.microsoft.com"; break ;;
-          4) SNI="addons.mozilla.org"; break ;;
+          4) SNI="apps.apple.com"; break ;;
           5)
-            while true; do
+while true; do
               echo ""
-              echo -e "${C_YELLOW}Введите домен для SNI ${C_GRAY}(например: dl.google.com):${C_RESET}"
+              echo -e "${C_YELLOW}Введите домен для SNI ${C_GRAY}(например: swdist.apple.com):${C_RESET}"
               read -e -p "> " CUSTOM_SNI
               CUSTOM_SNI=$(_trim_ws "$CUSTOM_SNI")
               [[ "$CUSTOM_SNI" =~ ^(clear|c|q|Q)$ ]] && continue 3
@@ -529,9 +593,9 @@ while true; do
       echo -e "  ${C_GREEN}3)${C_RESET} Оба сразу — основа + резерв      ${C_GRAY}(TCP $PORT + XHTTP 8443)${C_RESET}"
       echo ""
       TRANSPORT=""
-      while true; do
+while true; do
         TRANSPORT_CHOICE=""
-        read -e -p "Ваш выбор [по умолчанию: 3]: " TRANSPORT_CHOICE
+        echo -e -n "Ваш выбор ${C_GRAY}[по умолчанию: 3]:${C_RESET} " && read -e -r TRANSPORT_CHOICE
         TRANSPORT_CHOICE=$(_trim_ws "$TRANSPORT_CHOICE")
         [[ "$TRANSPORT_CHOICE" =~ ^(clear|c|q|Q)$ ]] && continue 2
         [ -z "$TRANSPORT_CHOICE" ] && TRANSPORT_CHOICE="3"
@@ -548,11 +612,13 @@ while true; do
       echo -e "  ${C_CYAN}Генерация ключей Reality и UUID...${C_RESET}"
       UUID=$(xray uuid)
       KEYS=$(xray x25519)
-      PRIV_KEY=$(printf '%s\n' "$KEYS" | sed -n -E 's/^[Pp]rivate[[:space:]]*[Kk]ey:[[:space:]]*([^[:space:]]+).*/\1/p' | head -n1)
-      PUB_KEY=$(printf '%s\n' "$KEYS" | sed -n -E 's/^([Pp]ublic[[:space:]]*[Kk]ey|[Pp]assword):[[:space:]]*([^[:space:]]+).*/\2/p' | head -n1)
+      PRIV_KEY=$(printf '%s\n' "$KEYS" | sed -n -E 's/^[Pp]rivate[[:space:]]*[Kk]ey[^:]*:[[:space:]]*([^[:space:]]+).*/\1/p' | head -n1)
+      PUB_KEY=$(printf '%s\n' "$KEYS" | sed -n -E 's/^([Pp]ublic[[:space:]]*[Kk]ey|[Pp]assword)[^:]*:[[:space:]]*([^[:space:]]+).*/\2/p' | head -n1)
       if [ -z "$UUID" ] || [ -z "$PRIV_KEY" ] || [ -z "$PUB_KEY" ]; then
         echo -e "  ${C_RED}❌ Не удалось сгенерировать ключи xray x25519.${C_RESET}"
-        sleep 2
+        echo ""
+        echo -e "${C_GRAY}-----------------------------------------${C_RESET}"
+        echo -e -n "${C_GRAY}Нажмите Enter для возврата в меню...${C_RESET}" && read -e -r
         continue
       fi
 
@@ -635,41 +701,12 @@ while true; do
       chmod 700 "$XRAY_DIR" 2>/dev/null || true
       chmod 600 "$CONFIG_FILE" "$LINK_FILE" "$XRAY_DIR"/client*.json 2>/dev/null || true
 
-      clear
-      echo ""
-      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} ✔ ПРОФИЛЬ XRAY СОЗДАН ${C_RESET}"
-      echo ""
-      if [ "$TRANSPORT" = "dual" ]; then
-        echo -e "  ${C_BOLD}1) Основной (TCP + Vision):${C_RESET}"
-        echo -e "  ${C_CYAN_BOLD}${CLIENT_URL_TCP}${C_RESET}"
-        echo ""
-        echo -e "  ${C_BOLD}2) Защищённый (XHTTP):${C_RESET}"
-        echo -e "  ${C_CYAN_BOLD}${CLIENT_URL_XHTTP}${C_RESET}"
-        echo ""
-        echo -e "  ${C_GRAY}JSON: ~/.local/xray/client-tcp.json, client-xhttp.json${C_RESET}"
-      else
-        echo -e "  ${C_BOLD}Ссылка (vless://):${C_RESET}"
-        echo -e "  ${C_CYAN_BOLD}${CLIENT_URL}${C_RESET}"
-        echo ""
-        echo -e "  ${C_GRAY}JSON: ~/.local/xray/client.json${C_RESET}"
-      fi
-      echo ""
       _open_ufw_port "$PORT"
       [ "$TRANSPORT" = "dual" ] && _open_ufw_port "$XHTTP_PORT"
-      echo ""
 
-      START_NOW=""
-      read -e -p "Запустить шлюз Xray сейчас? [Y/n]: " START_NOW
-      if [[ -z "$START_NOW" || "$START_NOW" =~ ^[YyДд]$ ]]; then
-        echo ""
-        if _start_xray; then
-          echo -e "  ${C_GREEN}✔ Шлюз Xray запущен (автозапуск настроен).${C_RESET}"
-        else
-          echo -e "  ${C_RED}❌ Ошибка запуска. Проверьте логи (пункт 6).${C_RESET}"
-        fi
-        echo ""
-        echo -e -n "${C_GRAY}Нажмите Enter для возврата в меню...${C_RESET}" && read -e -r
-      fi
+      _XRAY_STARTED=0
+      _start_xray && _XRAY_STARTED=1
+      _show_keys_screen "wizard" "$_XRAY_STARTED"
       ;;
 
     1)
@@ -684,62 +721,27 @@ while true; do
         if [ ! -f "$CONFIG_FILE" ]; then
           echo ""
           echo -e "  ${C_RED}❌ Конфиг не найден. Запустите мастер (пункт 2).${C_RESET}"
-          sleep 2
+          echo ""
+          echo -e "${C_GRAY}-----------------------------------------${C_RESET}"
+          echo -e -n "${C_GRAY}Нажмите Enter для возврата в меню...${C_RESET}" && read -e -r
           continue
         fi
         echo ""
         echo -e "  ${C_CYAN}Запуск шлюза Xray...${C_RESET}"
         if _start_xray; then
           echo -e "  ${C_GREEN}✔ Шлюз запущен!${C_RESET}"
+          sleep 1.5
         else
           echo -e "  ${C_RED}❌ Ошибка при запуске. Проверьте логи (пункт 6).${C_RESET}"
+          echo ""
+          echo -e "${C_GRAY}-----------------------------------------${C_RESET}"
+          echo -e -n "${C_GRAY}Нажмите Enter для возврата в меню...${C_RESET}" && read -e -r
         fi
-        sleep 1.5
       fi
       ;;
 
     3)
-      clear
-      echo ""
-      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🔗 КЛЮЧИ И ФАЙЛЫ ПОДКЛЮЧЕНИЯ ${C_RESET}"
-      echo ""
-      JSON_FILES=()
-      if [ -f "$LINK_FILE" ] && [ -s "$LINK_FILE" ]; then
-        echo -e "${C_YELLOW}Ссылки для импорта (Ctrl+V в v2rayN / v2rayNG):${C_RESET}"
-        while IFS= read -r lk; do
-          [ -n "$lk" ] && echo -e "  ${C_CYAN_BOLD}${lk}${C_RESET}" && echo ""
-        done < "$LINK_FILE"
-        echo -e "${C_YELLOW}Готовые клиентские JSON (Custom Config):${C_RESET}"
-        _ji=1
-        for jf in "$XRAY_DIR"/client*.json; do
-          if [ -f "$jf" ]; then
-            JSON_FILES+=("$jf")
-            echo -e "  ${C_GREEN}${_ji})${C_RESET} $(basename "$jf") ${C_GRAY}(${jf})${C_RESET}"
-            ((_ji++))
-          fi
-        done
-      else
-        echo -e "  ${C_YELLOW}Профиль не создан. Запустите мастер (пункт 2).${C_RESET}"
-      fi
-      echo ""
-      echo -e "  ${C_GRAY}ℹ Программы и настройка клиентов: пункт [4].${C_RESET}"
-      echo ""
-      if [ "${#JSON_FILES[@]}" -gt 0 ]; then
-        _jch=""
-        read -e -p "Показать JSON для копирования [1-${#JSON_FILES[@]} / Enter]: " _jch
-        if [[ "$_jch" =~ ^[0-9]+$ ]] && [ "$_jch" -ge 1 ] && [ "$_jch" -le "${#JSON_FILES[@]}" ]; then
-          _sel_json="${JSON_FILES[$((_jch - 1))]}"
-          clear
-          echo ""
-          echo -e "  ${C_CYAN}$(basename "$_sel_json"):${C_RESET}"
-          echo ""
-          cat "$_sel_json"
-          echo ""
-          echo -e -n "${C_GRAY}Нажмите Enter для возврата в меню...${C_RESET}" && read -e -r
-        fi
-      else
-        echo -e -n "${C_GRAY}Нажмите Enter для возврата в меню...${C_RESET}" && read -e -r
-      fi
+      _show_keys_screen "menu"
       ;;
 
     4)
@@ -756,10 +758,17 @@ while true; do
       micro "$CONFIG_FILE"
       if _is_running; then
         echo ""
-        read -e -p "Перезапустить Xray для применения правок? [Y/n]: " _rel
+        echo -e -n "Перезапустить Xray для применения правок? ${C_GRAY}[Y/n]:${C_RESET} " && read -e -r _rel
         if [[ -z "$_rel" || "$_rel" =~ ^[YyДд]$ ]]; then
-          _start_xray && echo -e "  ${C_GREEN}✔ Перезапущен.${C_RESET}" || echo -e "  ${C_RED}❌ Ошибка конфига.${C_RESET}"
-          sleep 1.5
+          if _start_xray; then
+            echo -e "  ${C_GREEN}✔ Перезапущен.${C_RESET}"
+            sleep 1.5
+          else
+            echo -e "  ${C_RED}❌ Ошибка конфига.${C_RESET}"
+            echo ""
+            echo -e "${C_GRAY}-----------------------------------------${C_RESET}"
+            echo -e -n "${C_GRAY}Нажмите Enter для возврата в меню...${C_RESET}" && read -e -r
+          fi
         fi
       fi
       ;;

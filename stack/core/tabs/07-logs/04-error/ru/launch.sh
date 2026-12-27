@@ -54,7 +54,7 @@ _pick_error_log() {
     elif [ "$sel" = "__MANUAL__" ]; then
       clear
       echo ""
-      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🚨 ЛОГИ (LNAV ERROR) ${C_RESET}"
+      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🧾 ЛОГИ (LNAV ERROR) ${C_RESET}"
       echo ""
       echo -e "  ${C_YELLOW}Ручной ввод пути к error-логу:${C_RESET}"
       echo -e "  ${C_GRAY}Введите путь (например: /var/log/nginx/error.log)${C_RESET}"
@@ -66,7 +66,7 @@ _pick_error_log() {
   else
     clear
     echo ""
-    echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🚨 ЛОГИ (LNAV ERROR) ${C_RESET}"
+    echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🧾 ЛОГИ (LNAV ERROR) ${C_RESET}"
     echo ""
     echo -e "  ${C_YELLOW}Ручной ввод пути к error-логу:${C_RESET}"
     echo -e "  ${C_GRAY}Введите путь (например: /var/log/nginx/error.log)${C_RESET}"
@@ -97,7 +97,7 @@ while true; do
       eterna_install_tool "lnav" "bin" "lnav" || { sleep 2; continue; }
     else
       echo ""
-      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🚨 ЛОГИ (LNAV ERROR) ${C_RESET}"
+      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🧾 ЛОГИ (LNAV ERROR) ${C_RESET}"
       echo ""
       echo -e "  ${C_RED}Утилита lnav не установлена.${C_RESET}"
       echo ""
@@ -114,7 +114,7 @@ while true; do
   # If logs are not found, display TUI menu
   if [ -z "$CURRENT_ERROR_LOG" ]; then
     echo ""
-    echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🚨 ЛОГИ (LNAV ERROR) ${C_RESET}"
+    echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🧾 ЛОГИ (LNAV ERROR) ${C_RESET}"
     echo ""
     echo -e "  ${C_YELLOW}⚠️ Стандартные error-логи веб-сервера не найдены.${C_RESET}"
     echo -e "  ${C_GRAY}Проверены каталоги: nginx, apache2, caddy, traefik.${C_RESET}"
@@ -139,7 +139,7 @@ while true; do
       2)
         clear
         echo ""
-        echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🚨 ЛОГИ (LNAV ERROR) ${C_RESET}"
+        echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🧾 ЛОГИ (LNAV ERROR) ${C_RESET}"
         echo ""
         echo -e "  ${C_YELLOW}Ручной ввод пути к error-логу:${C_RESET}"
         echo -e "  ${C_GRAY}Введите путь (например: /var/log/nginx/error.log)${C_RESET}"
@@ -176,7 +176,7 @@ while true; do
   # Educational / launch screen
   clear
   echo ""
-  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🚨 ЛОГИ (LNAV ERROR) ${C_RESET}"
+  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🧾 ЛОГИ (LNAV ERROR) ${C_RESET}"
   echo ""
   echo -e "  ${C_GREEN}✔${C_RESET} ${C_GRAY}Журнал:${C_RESET} ${C_BOLD}$CURRENT_ERROR_LOG${C_RESET}"
   echo ""

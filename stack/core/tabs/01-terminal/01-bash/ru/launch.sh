@@ -217,6 +217,7 @@ _collect_status() {
   fi
   if [ "$KEY_COUNT" -eq 0 ]; then
     for u_home in /home/*; do
+      [ "$u_home" = "/home/eterna-ai" ] && continue
       [ -d "$u_home/.ssh" ] || continue
       if [ -f "$u_home/.ssh/authorized_keys" ]; then
         k_c=$(grep -c -E "^[[:space:]]*(ssh-|ecdsa-|sk-)" "$u_home/.ssh/authorized_keys" 2>/dev/null || true)
@@ -255,14 +256,32 @@ _collect_status() {
       ST_UPD="${C_RED}[ Автоматические (Риск перезагрузки) ]${C_RESET}"
       ;;
     disabled)
-      ST_UPD="${C_GRAY}[ Отключены (Ручные) ]${C_RESET}"
+      ST_UPD="${C_RED}[ Отключены (Ручные) ]${C_RESET}"
       ;;
     *)
       ST_UPD="${C_GRAY}[ Не поддерживается ]${C_RESET}"
       ;;
   esac
 
-  STATUS_SIG="${HAS_SUDO_BIN}:${HAS_CURL_BIN}:${HAS_SUDO_USER}:${HAS_SUDO_KEY}:${KEY_COUNT}:${CUR_ROOT}:${CUR_PASS}:${CUR_PORT}:${UPD_MODE}"
+  AI_EXISTS=0
+  AI_TIER="none"
+  AI_KEYS=0
+  if id eterna-ai &>/dev/null; then
+    AI_EXISTS=1
+    if [ -f /etc/sudoers.d/eterna-ai-admin ] || id -Gn eterna-ai 2>/dev/null | grep -qE '(^|[[:space:]])(sudo|wheel)([[:space:]]|$)'; then
+      AI_TIER="Admin"
+    elif [ -f /etc/sudoers.d/eterna-ai-guided ] || [ -f /etc/sudoers.d/eterna-ai ]; then
+      AI_TIER="Guided"
+    else
+      AI_TIER="Read-Only"
+    fi
+    if [ -f /home/eterna-ai/.ssh/authorized_keys ]; then
+      AI_KEYS=$(grep -cE '^(ssh-|ecdsa-|sk-ssh-)' /home/eterna-ai/.ssh/authorized_keys 2>/dev/null || true)
+      [[ "$AI_KEYS" =~ ^[0-9]+$ ]] || AI_KEYS=0
+    fi
+  fi
+
+  STATUS_SIG="${HAS_SUDO_BIN}:${HAS_CURL_BIN}:${HAS_SUDO_USER}:${HAS_SUDO_KEY}:${KEY_COUNT}:${CUR_ROOT}:${CUR_PASS}:${CUR_PORT}:${UPD_MODE}:${AI_EXISTS}:${AI_TIER}:${AI_KEYS}"
 }
 
 [ -n "$TMUX_PANE" ] && tmux set-option -p -t "$TMUX_PANE" @custom_pane_title " ТЕРМИНАЛ (BASH) " 2>/dev/null || true
@@ -289,7 +308,7 @@ while true; do
   echo -e "  ${C_GRAY}ℹ Статус обновляется каждые 10 сек.${C_RESET}"
   echo ""
   
-  echo -e "${C_YELLOW}1. ПОДГОТОВКА ДОСТУПА (Пакеты, юзер, ключи):${C_RESET}"
+  echo -e "${C_YELLOW}1. ПОДГОТОВКА ДОСТУПА:${C_RESET}"
   if [ "$HAS_SUDO_BIN" -eq 1 ] && [ "$HAS_CURL_BIN" -eq 1 ]; then
     echo -e "  ${C_GRAY}1) Базовые пакеты (sudo, curl)    [установлено]${C_RESET}"
   else
@@ -337,9 +356,15 @@ while true; do
   echo -e "${C_YELLOW}4. ИНСТРУМЕНТЫ:${C_RESET}"
   echo -e "  ${C_GREEN}10)${C_RESET} Создать SSH-ключ ${C_GRAY}(для GitHub и бэкапов)${C_RESET}"
   echo -e "  ${C_GREEN}11)${C_RESET} Журнал входов SSH"
+  if [ "$AI_EXISTS" -eq 1 ]; then
+    _ai_c="${C_GRAY}"
+    [ "$AI_TIER" = "Admin" ] && _ai_c="${C_RED}"
+    echo -e "  ${C_GREEN}12)${C_RESET} Доступ для AI-агента          ${_ai_c}[${AI_TIER}]${C_RESET}"
+  else
+    echo -e "  ${C_GREEN}12)${C_RESET} Доступ для AI-агента          ${C_GRAY}[выключен]${C_RESET}"
+  fi
   echo ""
-  echo -e "  ${C_GRAY}0) Терминал (Bash)${C_RESET}"
-  echo -e "  ${C_GRAY}   (для возврата: 'menu')${C_RESET}"
+  echo -e "  ${C_GRAY}0) Терминал (Bash) (для возврата: 'menu')${C_RESET}"
   echo ""
 
   # Idle status poll every 10s; switches to full readline input on first keypress
@@ -553,6 +578,7 @@ while true; do
           fi
           echo ""
           echo -e "  ${C_GREEN}✔ Пользователь '$NEW_USER' готов к работе.${C_RESET}"
+          echo ""
           if [ "$KEYS_COPIED" -eq 1 ]; then
             echo -e "  ${C_YELLOW}ℹ Ключи провайдера перенесены — сразу проверьте вход (пункт 4).${C_RESET}"
           else
@@ -571,7 +597,7 @@ while true; do
       echo ""
       echo -e "  ${C_GRAY}ℹ На локальной машине (один ключ подходит для всех нод):${C_RESET}"
       echo -e "    ${C_GRAY}Прочитать (если уже есть):${C_RESET} ${C_CYAN}cat ~/.ssh/id_ed25519.pub${C_RESET}"
-      echo -e "    ${C_GRAY}Создать:${C_RESET}        ${C_CYAN}ssh-keygen -t ed25519${C_RESET}"
+      echo -e "    ${C_GRAY}Создать:${C_RESET}                   ${C_CYAN}ssh-keygen -t ed25519${C_RESET}"
       echo ""
       TARGET_USER="$USER"
       if [ "$USER" = "root" ]; then
@@ -615,7 +641,7 @@ while true; do
         1)
           echo ""
           echo -e "  ${C_YELLOW}Вставьте строку публичного ключа ${C_GRAY}(ssh-ed25519 AAAA...)${C_YELLOW} и нажмите Enter:${C_RESET}"
-          echo -e "  ${C_GRAY}ℹ Вставка из буфера ПК: Ctrl + Shift + V (или Shift + ПКМ).${C_RESET}"
+          echo -e "  ${C_GRAY}ℹ Вставка из буфера ПК: ${C_GREEN}Ctrl + Shift + V${C_GRAY} (или ${C_GREEN}Shift + ПКМ${C_GRAY}).${C_RESET}"
           read -e -p "> " -r PUBKEY_STR
           PUBKEY_STR=$(echo "$PUBKEY_STR" | xargs)
           if [[ "$PUBKEY_STR" =~ ^(ssh-|ecdsa-|sk-) ]]; then
@@ -628,6 +654,7 @@ while true; do
               _priv chown "$TARGET_USER:$TARGET_USER" "$TARGET_AUTH" 2>/dev/null || true
               echo ""
               echo -e "  ${C_GREEN}✔ Публичный ключ добавлен.${C_RESET}"
+              echo ""
               echo -e "  ${C_YELLOW}ℹ Следующий шаг: проверьте доступ (пункт 4) до блокировки паролей.${C_RESET}"
             fi
           else
@@ -652,6 +679,7 @@ while true; do
                 _priv chown "$TARGET_USER:$TARGET_USER" "$TARGET_AUTH" 2>/dev/null || true
                 echo ""
                 echo -e "  ${C_GREEN}✔ Публичный ключ из '$PUB_FILE' добавлен.${C_RESET}"
+                echo ""
                 echo -e "  ${C_YELLOW}ℹ Следующий шаг: проверьте доступ (пункт 4) до блокировки паролей.${C_RESET}"
               fi
             else
@@ -756,7 +784,7 @@ while true; do
       echo -e "    ${C_BOLD}4.${C_RESET} Убедитесь, что вход проходит по SSH-ключу (без запроса пароля сервера)."
       echo -e "       ${C_GRAY}Если на вашем ключе есть своя кодовая фраза — SSH сначала спросит её.${C_RESET}"
       echo -e "    ${C_BOLD}5.${C_RESET} Проверьте права: '${C_CYAN}sudo whoami${C_RESET}' → '${C_GREEN}root${C_RESET}'."
-      echo -e "       ${C_GRAY}Здесь спросит пароль пользователя ноды (ранее задавался для sudo).${C_RESET}"
+      echo -e "       ${C_GRAY}Спросит пароль пользователя ноды (ранее задавался для sudo).${C_RESET}"
       echo -e "    ${C_BOLD}6.${C_RESET} После проверки переходите к шагам 5, 6, 7 и 8."
       ;;
     5)
@@ -847,11 +875,13 @@ while true; do
           set_ssh_param "PermitRootLogin" "prohibit-password"
           echo ""
           echo -e "  ${C_GREEN}✔ Вход root по паролю запрещён (PermitRootLogin prohibit-password).${C_RESET}"
+          echo ""
           echo -e "  ${C_YELLOW}ℹ Выберите пункт [8] для проверки синтаксиса и рестарта SSH.${C_RESET}"
         else
           set_ssh_param "PermitRootLogin" "no"
           echo ""
           echo -e "  ${C_GREEN}✔ Прямой вход root полностью запрещён (PermitRootLogin no).${C_RESET}"
+          echo ""
           echo -e "  ${C_YELLOW}ℹ Выберите пункт [8] для проверки синтаксиса и рестарта SSH.${C_RESET}"
         fi
       fi
@@ -907,6 +937,7 @@ while true; do
           set_ssh_param "KbdInteractiveAuthentication" "no"
           echo ""
           echo -e "  ${C_GREEN}✔ Вход по паролю запрещён. Доступ строго по SSH-ключам.${C_RESET}"
+          echo ""
           echo -e "  ${C_YELLOW}ℹ Выберите пункт [8] для проверки синтаксиса и рестарта SSH.${C_RESET}"
           ;;
         *)
@@ -1130,6 +1161,239 @@ EOF
       else
         echo -e "\n  ${C_RED}❌ Монитор sshmon не найден.${C_RESET}"
       fi
+      ;;
+    12)
+      _set_ai_tier() {
+        local tier="$1"
+        if ! id eterna-ai &>/dev/null; then
+          _priv useradd -m -s /bin/bash eterna-ai || return 1
+          _priv passwd -l eterna-ai >/dev/null 2>&1 || true
+        fi
+        _priv gpasswd -d eterna-ai sudo >/dev/null 2>&1 || true
+        _priv gpasswd -d eterna-ai wheel >/dev/null 2>&1 || true
+        _priv rm -f /etc/sudoers.d/eterna-ai /etc/sudoers.d/eterna-ai-guided /etc/sudoers.d/eterna-ai-admin 2>/dev/null || true
+
+        case "$tier" in
+          readonly)
+            return 0
+            ;;
+          guided)
+            local _tmp_sudo
+            _tmp_sudo=$(mktemp)
+            cat > "$_tmp_sudo" << 'EOF'
+# ETERNA AI Guided tier: read-only diagnostics only
+Cmnd_Alias ETERNA_AI_RO = /usr/bin/journalctl --no-pager *, /bin/journalctl --no-pager *, /usr/bin/ss *, /bin/ss *, /usr/bin/systemctl status *, /bin/systemctl status *, /usr/sbin/ufw status*, /sbin/ufw status*, /usr/bin/docker ps*, /usr/bin/df *, /bin/df *, /usr/bin/free *
+eterna-ai ALL=(ALL) NOPASSWD: ETERNA_AI_RO
+EOF
+            local _visudo_bin=""
+            _visudo_bin=$(command -v visudo 2>/dev/null || true)
+            [ -z "$_visudo_bin" ] && [ -x /usr/sbin/visudo ] && _visudo_bin="/usr/sbin/visudo"
+            if [ -n "$_visudo_bin" ] && ! "$_visudo_bin" -cf "$_tmp_sudo" >/dev/null 2>&1; then
+              rm -f "$_tmp_sudo"
+              return 1
+            fi
+            _priv install -m 0440 -o root -g root "$_tmp_sudo" /etc/sudoers.d/eterna-ai-guided
+            rm -f "$_tmp_sudo"
+            ;;
+          admin)
+            local _tmp_sudo
+            _tmp_sudo=$(mktemp)
+            echo "eterna-ai ALL=(ALL) NOPASSWD: ALL" > "$_tmp_sudo"
+            local _visudo_bin=""
+            _visudo_bin=$(command -v visudo 2>/dev/null || true)
+            [ -z "$_visudo_bin" ] && [ -x /usr/sbin/visudo ] && _visudo_bin="/usr/sbin/visudo"
+            if [ -n "$_visudo_bin" ] && ! "$_visudo_bin" -cf "$_tmp_sudo" >/dev/null 2>&1; then
+              rm -f "$_tmp_sudo"
+              return 1
+            fi
+            _priv install -m 0440 -o root -g root "$_tmp_sudo" /etc/sudoers.d/eterna-ai-admin
+            rm -f "$_tmp_sudo"
+            ;;
+        esac
+      }
+
+      _print_ai_handoff() {
+        local _h_ip="${_ai_ip:-$(hostname -I 2>/dev/null | awk '{print $1}')}"
+        _h_ip="${_h_ip:-<SERVER_IP>}"
+        echo ""
+        echo -e "  ${C_GRAY}-----------------------------------------${C_RESET}"
+        echo -e "  ${C_GRAY}Перед работой передайте вашему агенту эту строку (правила и доступ):${C_RESET}"
+        echo -e "  ${C_CYAN}ssh eterna-ai@${_h_ip} -p ${CUR_PORT} | Rules: https://raw.githubusercontent.com/nanoweb-dev/eterna/master/docs/en/ai/AI_PROTOCOL.md${C_RESET}"
+        echo ""
+        echo -e "  ${C_RED}⚠️  Строго конфиденциально: ни в коем случае не передавайте эту строку другим и не публикуйте её.${C_RESET}"
+      }
+
+      while true; do
+        _collect_status
+        clear
+        echo ""
+        echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🤖 ПОЛЬЗОВАТЕЛЬ ИИ-АГЕНТА (eterna-ai) ${C_RESET}"
+        echo ""
+        if [ "$AI_EXISTS" -eq 1 ]; then
+          echo -e "  ${C_GRAY}Статус:   ${C_RESET}${C_GREEN}[ Создан ]${C_RESET}"
+          echo -e "  ${C_GRAY}Права:    ${C_RESET}${C_CYAN}${AI_TIER}${C_RESET}"
+          echo -e "  ${C_GRAY}Ключи:    ${C_RESET}${C_BOLD}${AI_KEYS}${C_RESET} ${C_GRAY}(/home/eterna-ai/.ssh/authorized_keys)${C_RESET}"
+          _ai_ip=$(hostname -I 2>/dev/null | awk '{print $1}')
+        else
+          echo -e "  ${C_GRAY}Статус:   ${C_RESET}${C_YELLOW}[ Не создан ]${C_RESET}"
+        fi
+        echo ""
+        echo -e "${C_YELLOW}ДЕЙСТВИЯ:${C_RESET}"
+        if [ "$AI_EXISTS" -eq 1 ]; then
+          echo -e "  ${C_GREEN}1)${C_RESET} Изменить уровень прав ${C_GRAY}(Read-Only / Guided / Admin)${C_RESET}"
+        else
+          echo -e "  ${C_GREEN}1)${C_RESET} Создать пользователя и выбрать права ${C_GRAY}(Read-Only / Guided / Admin)${C_RESET}"
+        fi
+        echo -e "  ${C_GREEN}2)${C_RESET} Добавить или создать SSH-ключ для агента"
+        echo -e "  ${C_GREEN}3)${C_RESET} Очистить все SSH-ключи бота"
+        echo -e "  ${C_RED}4)${C_RESET} Удалить пользователя eterna-ai и его права"
+        echo ""
+        echo -e "  ${C_GRAY}0) Назад${C_RESET}"
+        if [ "$AI_EXISTS" -eq 1 ] && [ "$AI_KEYS" -gt 0 ]; then
+          _print_ai_handoff
+        elif [ "$AI_EXISTS" -eq 1 ]; then
+          echo ""
+          echo -e "  ${C_GRAY}-----------------------------------------${C_RESET}"
+          echo -e "  ${C_YELLOW}ℹ Добавьте SSH-ключ (пункт 2), чтобы получить строку подключения для агента.${C_RESET}"
+        fi
+        echo ""
+        AI_ACT=""
+        read -e -p "Ваш выбор: " AI_ACT
+        case "$AI_ACT" in
+          0|"") break ;;
+          1|2|3|4)
+            echo ""
+            echo -e "  ${C_GRAY}-----------------------------------------${C_RESET}"
+            ;;
+        esac
+        case "$AI_ACT" in
+          0|"") break ;;
+          1)
+            echo ""
+            echo -e "${C_YELLOW}Уровень доступа eterna-ai:${C_RESET}"
+            echo -e "  ${C_GREEN}1)${C_RESET} Read-Only ${C_GRAY}— только базовый просмотр (ничего не меняет, логи закрыты)${C_RESET}"
+            echo -e "  ${C_GREEN}2)${C_RESET} Guided    ${C_GRAY}— диагностика: читает логи, сеть, диск и статусы (ничего не меняет)${C_RESET}"
+            echo -e "  ${C_RED}3)${C_RESET} Admin     ${C_GRAY}— полный доступ: меняет конфиги, ставит пакеты, перезапускает службы${C_RESET}"
+            echo ""
+            TIER_ACT=""
+            read -e -p "Уровень [1-3]: " TIER_ACT
+            case "$TIER_ACT" in
+              1) _set_ai_tier readonly && echo -e "\n  ${C_GREEN}✔ Установлен уровень: Read-Only.${C_RESET}" || echo -e "\n  ${C_RED}❌ Ошибка настройки.${C_RESET}" ;;
+              2) _set_ai_tier guided   && echo -e "\n  ${C_GREEN}✔ Установлен уровень: Guided.${C_RESET}"   || echo -e "\n  ${C_RED}❌ Ошибка настройки.${C_RESET}" ;;
+              3) _set_ai_tier admin    && echo -e "\n  ${C_RED}✔ Установлен уровень: Admin (полный доступ).${C_RESET}" || echo -e "\n  ${C_RED}❌ Ошибка настройки.${C_RESET}" ;;
+              *) continue ;;
+            esac
+            ;;
+          2)
+            if [ "$AI_EXISTS" -eq 0 ]; then
+              _set_ai_tier readonly || { echo -e "\n  ${C_RED}❌ Не удалось создать пользователя eterna-ai.${C_RESET}"; sleep 1; continue; }
+            fi
+            echo ""
+            echo -e "${C_YELLOW}SSH-ключ для eterna-ai:${C_RESET}"
+            echo -e "  ${C_GREEN}1)${C_RESET} Вставить готовый ключ ${C_GRAY}(свой или агента)${C_RESET}"
+            echo -e "  ${C_GREEN}2)${C_RESET} Сгенерировать новый ed25519 ${C_GRAY}(покажет 1 раз и удалит с сервера)${C_RESET}"
+            echo ""
+            KEY_MODE=""
+            read -e -p "Способ [1-2]: " KEY_MODE
+            case "$KEY_MODE" in
+              1|2)
+                echo ""
+                echo -e "  ${C_GRAY}-----------------------------------------${C_RESET}"
+                ;;
+            esac
+            case "$KEY_MODE" in
+              1)
+                echo ""
+                echo -e "  ${C_GRAY}ℹ Вставьте публичный ключ (ssh-ed25519 / ssh-rsa / ecdsa-sha2).${C_RESET}"
+                echo -e "  ${C_GRAY}  Приватный ключ на сервере хранить запрещено.${C_RESET}"
+                echo ""
+                AI_PUB=""
+                read -e -p "Публичный ключ: " AI_PUB
+                if [[ ! "$AI_PUB" =~ ^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\.com)[[:space:]]+[A-Za-z0-9+/=]+ ]]; then
+                  echo -e "\n  ${C_RED}❌ Неверный формат публичного SSH-ключа.${C_RESET}"
+                else
+                  _priv mkdir -p /home/eterna-ai/.ssh
+                  _priv chmod 700 /home/eterna-ai/.ssh
+                  _priv touch /home/eterna-ai/.ssh/authorized_keys
+                  _priv chmod 600 /home/eterna-ai/.ssh/authorized_keys
+                  if _priv grep -qxF "$AI_PUB" /home/eterna-ai/.ssh/authorized_keys 2>/dev/null; then
+                    echo -e "\n  ${C_YELLOW}ℹ Этот ключ уже добавлен.${C_RESET}"
+                  else
+                    printf '%s\n' "$AI_PUB" | _priv tee -a /home/eterna-ai/.ssh/authorized_keys >/dev/null
+                    echo -e "\n  ${C_GREEN}✔ Публичный SSH-ключ добавлен для eterna-ai.${C_RESET}"
+                  fi
+                  _priv chown -R eterna-ai:eterna-ai /home/eterna-ai/.ssh
+                  _print_ai_handoff
+                fi
+                ;;
+              2)
+                _tmp_kdir=$(mktemp -d)
+                if ssh-keygen -t ed25519 -N "" -C "eterna-ai@$(hostname -s 2>/dev/null || echo node)" -f "${_tmp_kdir}/id_ed25519" >/dev/null 2>&1; then
+                  _priv mkdir -p /home/eterna-ai/.ssh
+                  _priv chmod 700 /home/eterna-ai/.ssh
+                  _priv touch /home/eterna-ai/.ssh/authorized_keys
+                  _priv chmod 600 /home/eterna-ai/.ssh/authorized_keys
+                  cat "${_tmp_kdir}/id_ed25519.pub" | _priv tee -a /home/eterna-ai/.ssh/authorized_keys >/dev/null
+                  _priv chown -R eterna-ai:eterna-ai /home/eterna-ai/.ssh
+                  _osc52_b64=$(base64 < "${_tmp_kdir}/id_ed25519" 2>/dev/null | tr -d '\r\n')
+                  if [ -n "$_osc52_b64" ]; then
+                    if [ -n "${TMUX:-}" ]; then
+                      _ctty=$(tmux display-message -p '#{client_tty}' 2>/dev/null || true)
+                      [ -n "$_ctty" ] && [ -w "$_ctty" ] && printf '\033]52;c;%s\a' "$_osc52_b64" > "$_ctty" 2>/dev/null || true
+                    fi
+                    printf '\033]52;c;%s\a' "$_osc52_b64" > /dev/tty 2>/dev/null || true
+                  fi
+                  echo ""
+                  echo -e "  ${C_GREEN}✔ Ключ создан и скопирован в буфер обмена (на сервере он НЕ сохраняется):${C_RESET}"
+                  echo -e "  ${C_GRAY}  (Если буфер не сработал: выделите с Alt+Shift + мышь и нажмите Ctrl+Shift+C)${C_RESET}"
+                  echo ""
+                  cat "${_tmp_kdir}/id_ed25519"
+                  _print_ai_handoff
+                else
+                  echo -e "\n  ${C_RED}❌ Не удалось сгенерировать ключ.${C_RESET}"
+                fi
+                rm -rf "$_tmp_kdir"
+                ;;
+              *) continue ;;
+            esac
+            ;;
+          3)
+            if [ -f /home/eterna-ai/.ssh/authorized_keys ]; then
+              _priv truncate -s 0 /home/eterna-ai/.ssh/authorized_keys
+              echo -e "\n  ${C_GREEN}✔ Все SSH-ключи eterna-ai удалены.${C_RESET}"
+            else
+              echo -e "\n  ${C_GRAY}ℹ Ключей не найдено.${C_RESET}"
+            fi
+            ;;
+          4)
+            if id eterna-ai &>/dev/null; then
+              echo ""
+              DEL_CONFIRM=""
+              read -e -p "Удалить пользователя eterna-ai и его ключи? [y/N]: " DEL_CONFIRM
+              DEL_CONFIRM="${DEL_CONFIRM//[[:space:]]/}"
+              if [[ "$DEL_CONFIRM" =~ ^[Yy]([Ee][Ss])?$ ]]; then
+                _priv rm -f /etc/sudoers.d/eterna-ai /etc/sudoers.d/eterna-ai-guided /etc/sudoers.d/eterna-ai-admin 2>/dev/null || true
+                _priv loginctl terminate-user eterna-ai 2>/dev/null || true
+                _priv pkill -KILL -u eterna-ai 2>/dev/null || true
+                sleep 0.2
+                _priv userdel -r eterna-ai 2>/dev/null || _priv userdel -f eterna-ai 2>/dev/null || true
+                if ! id eterna-ai &>/dev/null; then
+                  echo -e "\n  ${C_GREEN}✔ Пользователь eterna-ai удалён.${C_RESET}"
+                else
+                  echo -e "\n  ${C_RED}❌ Не удалось удалить eterna-ai (проверьте права sudo или активные процессы).${C_RESET}"
+                fi
+              fi
+            else
+              echo -e "\n  ${C_GRAY}ℹ Пользователь eterna-ai не существует.${C_RESET}"
+            fi
+            ;;
+          *) continue ;;
+        esac
+        echo ""
+        echo -e "  ${C_GRAY}-----------------------------------------${C_RESET}"
+        echo -e -n "${C_GRAY}Нажмите Enter...${C_RESET}" && read -e -r
+      done
+      continue
       ;;
     *) continue ;;
   esac

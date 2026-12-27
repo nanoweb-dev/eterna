@@ -35,7 +35,10 @@ while true; do
 
   # Status toggle
   _BORE_ACTIVE=$(pgrep -x bore | head -n1)
-  if [ -n "$_BORE_ACTIVE" ]; then
+  _BORE_SRV=$(pgrep -f "bore server" | head -n1)
+  if [ -n "$_BORE_SRV" ]; then
+    echo -e "  ${C_GRAY}Статус:${C_RESET} ${C_GREEN}Активен (Релей-сервер)${C_RESET} ${C_GRAY}(PID: $_BORE_SRV)${C_RESET}"
+  elif [ -n "$_BORE_ACTIVE" ]; then
     echo -e "  ${C_GRAY}Статус:${C_RESET} ${C_GREEN}Активен (Включен)${C_RESET} ${C_GRAY}(PID: $_BORE_ACTIVE)${C_RESET}"
   else
     echo -e "  ${C_GRAY}Статус:${C_RESET} ${C_YELLOW}Неактивен (Выключен)${C_RESET}"
@@ -47,13 +50,14 @@ while true; do
   echo -e "  ${C_GREEN}2)${C_RESET} Пробросить PostgreSQL ${C_GRAY}(порт 5432)${C_RESET}"
   echo -e "  ${C_GREEN}3)${C_RESET} Пробросить MySQL / MariaDB ${C_GRAY}(порт 3306)${C_RESET}"
   echo -e "  ${C_GREEN}4)${C_RESET} Пробросить свой порт ${C_GRAY}(ввести вручную)${C_RESET}"
-  echo -e "  ${C_GREEN}5)${C_RESET} Редактировать конфиг"
+  echo -e "  ${C_GREEN}5)${C_RESET} Запустить свой bore server ${C_GRAY}(порт 7835, нужен белый IP)${C_RESET}"
+  echo -e "  ${C_GREEN}6)${C_RESET} Редактировать конфиг"
   if [ -n "$_BORE_ACTIVE" ]; then
-    echo -e "  ${C_GREEN}6)${C_RESET} Остановить активные процессы bore"
+    echo -e "  ${C_GREEN}7)${C_RESET} Остановить активные процессы bore"
   else
-    echo -e "  ${C_GRAY}6) Остановить процессы bore (нет активных)${C_RESET}"
+    echo -e "  ${C_GRAY}7) Остановить процессы bore (нет активных)${C_RESET}"
   fi
-  echo -e "  ${C_GRAY}7) Логи${C_RESET}"
+  echo -e "  ${C_GRAY}8) Логи${C_RESET}"
   echo ""
 
   CHOICE=""
@@ -61,7 +65,7 @@ while true; do
 
   case "$CHOICE" in
     clear|c|q|Q) continue ;;
-    1|2|3|4|5|6|7) ;;
+    1|2|3|4|5|6|7|8) ;;
     *) continue ;;
   esac
 
@@ -85,6 +89,54 @@ while true; do
   fi
 
   if [ "$CHOICE" = "5" ]; then
+    clear
+    echo ""
+    echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🛰️ СВОЙ BORE SERVER (ПОРТ 7835) ${C_RESET}"
+    echo ""
+    _NODE_IP=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src") print $(i+1)}' | head -n1)
+    if [ -z "$_NODE_IP" ] || [[ "$_NODE_IP" =~ ^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.) ]]; then
+      echo -e "  ${C_YELLOW}⚠ Локальный IP (${_NODE_IP:-не определён}) похож на серый / за NAT.${C_RESET}"
+      echo -e "  ${C_GRAY}  Свой bore server имеет смысл только на VDS/ноде с белым IP.${C_RESET}"
+      echo ""
+      _CONT_SRV=""
+      read -e -p "Всё равно запустить? [y/N]: " _CONT_SRV
+      [[ ! "$_CONT_SRV" =~ ^[YyДд]$ ]] && continue
+    else
+      echo -e "  ${C_GRAY}Внешний IP ноды:${C_RESET} ${C_CYAN}${_NODE_IP}${C_RESET}"
+    fi
+    _DEF_SEC=$(openssl rand -hex 12 2>/dev/null || tr -dc 'a-zA-Z0-9' </dev/urandom | head -c 20)
+    echo ""
+    _SRV_SEC=""
+    read -e -p "Секрет для подключений [авто: ${_DEF_SEC}]: " _SRV_SEC
+    _SRV_SEC="${_SRV_SEC:-$_DEF_SEC}"
+
+    if command -v ufw &>/dev/null && sudo -n ufw status 2>/dev/null | grep -q "Status: active"; then
+      sudo -n ufw allow 7835/tcp >/dev/null 2>&1 || true
+    fi
+    mkdir -p "$HOME/.cache/eterna/logs" && chmod 700 "$HOME/.cache/eterna/logs"
+    _SRV_LOG="$HOME/.cache/eterna/logs/bore_server.log"
+    pkill -f "bore server" 2>/dev/null || true
+    sleep 0.2
+    nohup bore server --secret "$_SRV_SEC" > "$_SRV_LOG" 2>&1 &
+    sleep 0.6
+    _NEW_SRV=$(pgrep -f "bore server" | head -n1)
+    echo ""
+    if [ -n "$_NEW_SRV" ]; then
+      echo -e "  ${C_GREEN}✔ Ваш bore server запущен в фоне (PID: $_NEW_SRV, порт 7835/tcp).${C_RESET}"
+      echo ""
+      echo -e "  ${C_GRAY}На хоумлабе/клиенте укажите в конфиге (пункт 6):${C_RESET}"
+      echo -e "  ${C_CYAN}BORE_SERVER=\"${_NODE_IP:-<IP_ЭТОГО_СЕРВЕРА>}\"${C_RESET}"
+      echo -e "  ${C_CYAN}BORE_SECRET=\"${_SRV_SEC}\"${C_RESET}"
+    else
+      echo -e "  ${C_RED}❌ Не удалось запустить bore server.${C_RESET}"
+      tail -n 5 "$_SRV_LOG" 2>/dev/null
+    fi
+    echo ""
+    echo -e -n "${C_GRAY}Нажмите Enter для возврата в меню...${C_RESET}" && read -e -r
+    continue
+  fi
+
+  if [ "$CHOICE" = "6" ]; then
     mkdir -p "$BORE_CONF_DIR"
     if [ ! -f "$BORE_CONF" ]; then
       TEMPLATE="$HOME/.config/eterna/config/bore/bore.conf"
@@ -98,11 +150,12 @@ BORE_SECRET=""
 EOF
       fi
     fi
+    chmod 600 "$BORE_CONF" 2>/dev/null || true
     micro "$BORE_CONF"
     continue
   fi
 
-  if [ "$CHOICE" = "6" ]; then
+  if [ "$CHOICE" = "7" ]; then
     if [ -n "$_BORE_ACTIVE" ]; then
       pkill -x bore 2>/dev/null
       echo ""
@@ -115,7 +168,7 @@ EOF
     continue
   fi
 
-  if [ "$CHOICE" = "7" ]; then
+  if [ "$CHOICE" = "8" ]; then
     clear
     mkdir -p "$HOME/.cache/eterna/logs" && chmod 700 "$HOME/.cache/eterna/logs"
     touch "$HOME/.cache/eterna/logs/bore.log" && chmod 600 "$HOME/.cache/eterna/logs/bore.log"
@@ -156,17 +209,17 @@ EOF
     continue
   fi
 
-  clear
-  echo ""
-  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} BORE TCP TUNNEL ($SERVICE_NAME: $LOCAL_PORT) ${C_RESET}"
-  echo ""
-  echo -e "  ${C_CYAN}Подключение к bore.pub и выделение удаленного порта...${C_RESET}"
-  echo ""
-
   BORE_SERVER="bore.pub"
   BORE_SECRET=""
   [ -f "$BORE_CONF" ] && source "$BORE_CONF"
   BORE_SERVER="${BORE_SERVER:-bore.pub}"
+
+  clear
+  echo ""
+  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} BORE TCP TUNNEL ($SERVICE_NAME: $LOCAL_PORT) ${C_RESET}"
+  echo ""
+  echo -e "  ${C_CYAN}Подключение к $BORE_SERVER и выделение удаленного порта...${C_RESET}"
+  echo ""
 
   mkdir -p "$HOME/.cache/eterna/logs" && chmod 700 "$HOME/.cache/eterna/logs"
   LOG_FILE="$HOME/.cache/eterna/logs/bore_${LOCAL_PORT}.log"
@@ -196,7 +249,14 @@ EOF
   if ! kill -0 "$BORE_PID" 2>/dev/null; then
     cat "$LOG_FILE" >> "$HOME/.cache/eterna/logs/bore.log" 2>/dev/null
     BORE_PID=""
-    echo -e "  ${C_RED}❌ Туннель завершился с ошибкой. Проверьте логи (пункт 7).${C_RESET}"
+    echo -e "  ${C_RED}❌ Туннель завершился с ошибкой:${C_RESET}"
+    echo ""
+    tail -n 5 "$LOG_FILE" 2>/dev/null | sed 's/^/    /'
+    if grep -qiE 'timed out|could not connect|Connection refused' "$LOG_FILE" 2>/dev/null; then
+      echo ""
+      echo -e "  ${C_YELLOW}ℹ Шлюз ${BORE_SERVER}:7835 сейчас не отвечает (перегружен или порт закрыт).${C_RESET}"
+      echo -e "  ${C_GRAY}  Укажите свой bore server в пункте 6 (или поднимите на VDS в пункте 5).${C_RESET}"
+    fi
     echo ""
     echo -e -n "${C_GRAY}Нажмите Enter для возврата в меню...${C_RESET}" && read -e -r
     continue

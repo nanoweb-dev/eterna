@@ -18,7 +18,7 @@ cd ~/Downloads || cd ~
 while true; do
   clear
   echo ""
-  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🌐 HTTP КЛИЕНТ (HTTPIE) ${C_RESET}"
+  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} ⇄ HTTP КЛИЕНТ (HTTPIE) ${C_RESET}"
   echo ""
 
   echo -e "${C_YELLOW}Выберите действие:${C_RESET}"

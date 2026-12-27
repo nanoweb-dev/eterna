@@ -41,7 +41,7 @@ _pick_syslog() {
     elif [ "$sel" = "__MANUAL__" ]; then
       clear
       echo ""
-      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🪵 ЛОГИ (LNAV SYSLOG) ${C_RESET}"
+      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🧾 ЛОГИ (LNAV SYSLOG) ${C_RESET}"
       echo ""
       echo -e "  ${C_YELLOW}Ручной ввод пути к системному логу:${C_RESET}"
       echo -e "  ${C_GRAY}Введите путь (например: /var/log/messages)${C_RESET}"
@@ -53,7 +53,7 @@ _pick_syslog() {
   else
     clear
     echo ""
-    echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🪵 ЛОГИ (LNAV SYSLOG) ${C_RESET}"
+    echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🧾 ЛОГИ (LNAV SYSLOG) ${C_RESET}"
     echo ""
     echo -e "  ${C_YELLOW}Ручной ввод пути к системному логу:${C_RESET}"
     echo -e "  ${C_GRAY}Введите путь (например: /var/log/messages)${C_RESET}"
@@ -100,7 +100,7 @@ while true; do
       eterna_install_tool "lnav" "bin" "lnav" || { sleep 2; continue; }
     else
       echo ""
-      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🪵 ЛОГИ (LNAV SYSLOG) ${C_RESET}"
+      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🧾 ЛОГИ (LNAV SYSLOG) ${C_RESET}"
       echo ""
       echo -e "  ${C_RED}Утилита lnav не установлена.${C_RESET}"
       echo ""
@@ -123,7 +123,7 @@ while true; do
   # Educational / launch screen
   clear
   echo ""
-  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🪵 ЛОГИ (LNAV SYSLOG) ${C_RESET}"
+  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🧾 ЛОГИ (LNAV SYSLOG) ${C_RESET}"
   echo ""
   echo -e "  ${C_GREEN}✔${C_RESET} ${C_GRAY}Журнал:${C_RESET} ${C_BOLD}$LABEL${C_RESET}"
   echo ""

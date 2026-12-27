@@ -19,7 +19,7 @@ while true; do
   _reset_tty
   clear
   echo ""
-  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} ⚡ API КЛИЕНТ (ATAC) ${C_RESET}"
+  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🧪 API КЛИЕНТ (ATAC) ${C_RESET}"
   echo ""
   echo -e "  ${C_CODE_BG}${C_CODE_FG} atac ${C_RESET} ${C_GRAY}— TUI-клиент для тестирования REST API.${C_RESET}"
   echo ""

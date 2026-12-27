@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: LicenseRef-ETERNA
 # See LICENSE file in the project root for full license terms.
 
-# Version: v26.12.2
+# Version: v26.12.4
 # ETERNA installer — thin orchestrator.
 #
 # Pipeline:
@@ -40,7 +40,7 @@ _sudo() {
 ETERNA_GITHUB_USER="${ETERNA_GITHUB_USER:-nanoweb-dev}"
 ETERNA_GITHUB="${ETERNA_GITHUB:-https://github.com/${ETERNA_GITHUB_USER}/eterna}"
 ETERNA_RELEASES="${ETERNA_RELEASES:-${ETERNA_GITHUB}/releases}"
-ETERNA_RELEASE_FALLBACK="v26.12.2"
+ETERNA_RELEASE_FALLBACK="v26.12.4"
 
 # ETERNA brand colors — hardcode fallback for fresh `curl | bash` runs (no
 # files exist yet). config/themes/default/theme.sh is the single source of
@@ -1029,7 +1029,7 @@ sec_fail2ban() {
             && _sudo install -m 0644 "$src" "$dst" \
             || { manifest_failed "fail2ban" "cannot install jail config to $dst"; return 0; }
     fi
-    enable_services fail2ban
+    run_with_spinner "Starting Fail2ban" enable_services fail2ban || true
     if [ "$fresh" -eq 1 ] && command -v fail2ban-client &>/dev/null; then
         slide_out "  ${VIOLET}✔${RESET} Fail2ban installed (sshd jail configured)."
     fi
@@ -1065,13 +1065,21 @@ sec_ufw_hardening() {
         return 0
     fi
 
-    _sudo ufw default deny incoming  >/dev/null 2>&1 || true
-    _sudo ufw default allow outgoing >/dev/null 2>&1 || true
-    # SSH rule MUST land before the firewall is switched on (lockout guard)
-    _sudo ufw allow "$ssh_port/tcp" >/dev/null 2>&1 \
-        || { manifest_failed "ufw" "cannot allow SSH port $ssh_port — firewall NOT enabled"; return 0; }
-    _sudo ufw --force enable >/dev/null 2>&1 \
-        || { manifest_failed "ufw" "ufw enable failed"; return 0; }
+    _sec_ufw_apply() {
+        local p="$1"
+        _sudo ufw default deny incoming  >/dev/null 2>&1 || true
+        _sudo ufw default allow outgoing >/dev/null 2>&1 || true
+        # SSH rule MUST land before the firewall is switched on (lockout guard)
+        _sudo ufw allow "$p/tcp" >/dev/null 2>&1 || return 2
+        _sudo ufw --force enable >/dev/null 2>&1 || return 3
+    }
+    local _ufw_rc=0
+    run_with_spinner "Configuring UFW firewall" _sec_ufw_apply "$ssh_port" || _ufw_rc=$?
+    if [ "$_ufw_rc" -eq 2 ]; then
+        manifest_failed "ufw" "cannot allow SSH port $ssh_port — firewall NOT enabled"; return 0
+    elif [ "$_ufw_rc" -ne 0 ]; then
+        manifest_failed "ufw" "ufw enable failed"; return 0
+    fi
     slide_out "  ${VIOLET}✔${RESET} UFW enabled: default deny incoming, SSH (${ssh_port}/tcp) open."
     slide_out "  ${GRAY}ℹ Backend iptables/nftables — extra ports stay closed, existing services keep working.${RESET}"
     return 0
@@ -1138,7 +1146,7 @@ install_security_menu() {
     echo -e "     ${GRAY}Brute-force shield: scans logs to temporarily ban abusers in your firewall.${RESET}"
     echo -e "  [4] CrowdSec ${GRAY}(1.5+ GiB RAM)${RESET}"
     echo -e "     ${GRAY}Global community blocklist: pre-emptively blocks known malicious IPs.${RESET}"
-    echo -e "  [5] Recommended ${GRAY}(Lightweight)${RESET}"
+    echo -e "  ${GREEN}[5]${RESET} Recommended ${GRAY}(Lightweight)${RESET}"
     echo -e "     ${GRAY}UFW + Unattended-Upgrades + Fail2ban${RESET}"
     echo -e "  ${RED}[6]${RESET} All (+ CrowdSec) ${GRAY}(1.5+ GiB RAM)${RESET}"
     echo -e "     ${GRAY}UFW + Unattended-Upgrades + CrowdSec${RESET}"
@@ -1148,6 +1156,7 @@ install_security_menu() {
     read_choice '^(0|[1-6]([ ,]+[1-6])*)$' 0
     sec1="$REPLY"
     slide_clear
+    slide_answer
     if [ "$sec1" != "0" ]; then
         # "5) Recommended" -> 1,2,3; "6) All (+ CrowdSec)" -> 1,2,4
         case " ${sec1//,/ } " in *" 5 "*) sec1="${sec1},1,2,3" ;; esac
@@ -1443,9 +1452,13 @@ _sync_program_tree() {
     if [ -n "$src_real" ] && [ "$src_real" != "$dst_real" ]; then
         # Replace program-only directories cleanly so removed/renamed files do not linger
         # and running scripts keep their unlinked inode safely.
-        rm -rf "$dst/bin" "$dst/stack" "$dst/ui" 2>/dev/null || true
+        rm -rf "$dst/bin" "$dst/stack" "$dst/ui" "$dst/docs/en/ai" 2>/dev/null || true
     fi
     cp -r "$src/bin" "$src/stack" "$src/config" "$src/ui" "$dst/" 2>/dev/null || true
+    if [ -d "$src/docs/en/ai" ]; then
+        mkdir -p "$dst/docs/en"
+        cp -r "$src/docs/en/ai" "$dst/docs/en/" 2>/dev/null || true
+    fi
     local f
     for f in uninstall.sh LICENSE.md THIRD_PARTY_LICENSES.md CHANGELOG.md; do
         [ -f "$src/$f" ] && cp "$src/$f" "$dst/$f" 2>/dev/null || true

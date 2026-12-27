@@ -28,17 +28,18 @@
 
 ## 🌌 Overview
 
-The best console tools in a single, perfectly organized workspace. Entry points:
+Linux console tools in a single, structured workspace. Entry points:
 
 - **Terminal (SSH)**: Strictly inside an SSH session, zero external ports exposed.
-- **Web Panel (HTTPS)**: In a browser or as a standalone PWA on any device.
+- **Web Panel (HTTPS)**: In a browser or as a standalone PWA — via public HTTPS or local SSH tunnel (zero ports exposed).
 
 
-## 🧊 Features
+## ⚡ Features
 
-- **Compiled Stack**: High-performance TUI tools in Go, Rust, and C — preconfigured out of the box.
+- **Modern Stack**: High-performance TUI tools in Go, Rust, and C — preconfigured out of the box.
 - **UX**: Mouse clicks, scrolling, and tabs — like a desktop OS directly in your terminal or browser.
 - **Auditable Engine**: The core, panels, and interactive menus are clean, transparent Bash.
+- **[AI Protocol](docs/en/ai/AI_PROTOCOL.md)** *(optional)*: Connect your AI agent via SSH to assist in your live terminal (Read-Only, Guided, Admin).
 - **Zero-Telemetry**: No hidden agents, tracking, or background network activity.
 
 
@@ -85,7 +86,7 @@ eterna web --local     # Localhost only 127.0.0.1 (SSH tunnel / VPN)
 eterna web --public    # Public access with SSL (HTTPS)
 eterna web --insecure  # Plain HTTP without SSL (testing)
 
-eterna status          # System status
+eterna status          # Service status
 eterna pw              # Show Web Panel password
 eterna pw reset        # Generate new password
 eterna cert status     # SSL status

@@ -46,7 +46,7 @@ while true; do
   echo -e "  ${C_GREEN}3)${C_RESET} Быстрый запуск для Dev ${C_GRAY}(порт 8080)${C_RESET}"
   echo -e "  ${C_GREEN}4)${C_RESET} Редактировать конфиг"
   if [ -n "$_CF_ACTIVE" ]; then
-    echo -e "  ${C_GREEN}5)${C_RESET} Остановить активные туннели cloudflared"
+    echo -e "  ${C_GREEN}5)${C_RESET} Остановить активные туннели"
   else
     echo -e "  ${C_GRAY}5) Остановить туннели (нет активных)${C_RESET}"
   fi

@@ -69,7 +69,7 @@ while true; do
   _CONF_PATH="$HOME/.proxychains/proxychains.conf"
   [ ! -f "$_CONF_PATH" ] && [ -f "/etc/proxychains4.conf" ] && _CONF_PATH="/etc/proxychains4.conf"
   if [ "$ACTIVE_PROXY" = "не настроен" ]; then
-    echo -e "  ${C_GRAY}Прокси-шлюз:${C_RESET} ${C_YELLOW}Не настроен${C_RESET} ${C_GRAY}($_CONF_PATH)${C_RESET}"
+    echo -e "  ${C_GRAY}Прокси-шлюз:${C_RESET} ${C_YELLOW}Не настроен${C_RESET}"
   elif [ "$_P_ALIVE" = "1" ]; then
     echo -e "  ${C_GRAY}Прокси-шлюз:${C_RESET} ${C_GREEN}${_P_HOST}:${_P_PORT}${C_RESET} ${C_GRAY}(${C_GREEN}Доступен${C_RESET})${C_RESET}"
   else
@@ -78,11 +78,17 @@ while true; do
   echo ""
 
   echo -e "${C_YELLOW}Выберите действие:${C_RESET}"
-  echo -e "  ${C_GREEN}1)${C_RESET} Выполнить команду через прокси ${C_GRAY}(curl, apt, git...)${C_RESET}"
-  echo -e "  ${C_GREEN}2)${C_RESET} Запустить оболочку (Bash) через прокси"
-  echo -e "  ${C_GREEN}3)${C_RESET} Быстрый тест внешнего IP через прокси ${C_GRAY}(curl ifconfig.me)${C_RESET}"
+  if [ "$_P_ALIVE" != "1" ]; then
+    echo -e "  ${C_GRAY}1) Выполнить команду через прокси (curl, apt, git...)${C_RESET}"
+    echo -e "  ${C_GRAY}2) Запустить оболочку (Bash) через прокси${C_RESET}"
+    echo -e "  ${C_GRAY}3) Быстрый тест внешнего IP через прокси (curl ifconfig.me)${C_RESET}"
+  else
+    echo -e "  ${C_GREEN}1)${C_RESET} Выполнить команду через прокси ${C_GRAY}(curl, apt, git...)${C_RESET}"
+    echo -e "  ${C_GREEN}2)${C_RESET} Запустить оболочку (Bash) через прокси"
+    echo -e "  ${C_GREEN}3)${C_RESET} Быстрый тест внешнего IP через прокси ${C_GRAY}(curl ifconfig.me)${C_RESET}"
+  fi
   echo -e "  ${C_GREEN}4)${C_RESET} Проверить прямой IP сервера ${C_GRAY}(без прокси)${C_RESET}"
-  echo -e "  ${C_GREEN}5)${C_RESET} Настроить прокси-шлюз / Конфиг"
+  echo -e "  ${C_GREEN}5)${C_RESET} Настроить прокси-шлюз ${C_GRAY}(WARP / Xray / Свой)${C_RESET}"
   echo -e "  ${C_GRAY}6) Логи${C_RESET}"
   echo ""
 
@@ -201,8 +207,10 @@ while true; do
       echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} НАСТРОЙКА PROXYCHAINS ${C_RESET}"
       echo ""
       echo -e "${C_YELLOW}Выберите действие:${C_RESET}"
-      echo -e "  ${C_GREEN}1)${C_RESET} Пошаговый мастер настройки шлюза"
-      echo -e "  ${C_GREEN}2)${C_RESET} Открыть файл конфигурации в micro"
+      echo -e "  ${C_GREEN}1)${C_RESET} Включить Cloudflare WARP ${C_GRAY}(127.0.0.1:40000, без Xray)${C_RESET}"
+      echo -e "  ${C_GREEN}2)${C_RESET} Подключить Xray-клиент по vless:// ${C_GRAY}(127.0.0.1:10808)${C_RESET}"
+      echo -e "  ${C_GREEN}3)${C_RESET} Пошаговый мастер настройки вручную ${C_GRAY}(SOCKS5 / HTTP / Tor)${C_RESET}"
+      echo -e "  ${C_GREEN}4)${C_RESET} Открыть файл конфигурации в micro"
       echo ""
       SETUP_CHOICE=""
       read -e -p "Ваш выбор [по умолчанию: 1]: " SETUP_CHOICE
@@ -216,7 +224,7 @@ while true; do
       fi
 
       case "$SETUP_CHOICE" in
-        1)
+        3)
           clear
           echo ""
           echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} МАСТЕР НАСТРОЙКИ ПРОКСИ-ШЛЮЗА ${C_RESET}"
@@ -285,7 +293,180 @@ EOF
           echo -e "  ${C_GREEN}✔ Конфигурация сохранена в $USER_CONF${C_RESET}"
           sleep 1.5
           ;;
+        1)
+          clear
+          echo ""
+          echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} ☁️ CLOUDFLARE WARP (WGCF + WIREPROXY) ${C_RESET}"
+          echo ""
+          _ARCH=$(uname -m)
+          [ "$_ARCH" = "aarch64" ] && _A_WARP="arm64" || _A_WARP="amd64"
+          if ! command -v wgcf &>/dev/null; then
+            if [ -f "$INSTALLER_FILE" ]; then
+              eterna_install_tool "wgcf" "bin" "wgcf" \
+                "https://github.com/ViRb3/wgcf/releases/download/v2.3.1/wgcf_2.3.1_linux_${_A_WARP}" \
+                "wgcf" || { sleep 2; continue; }
+            else
+              echo -e "  ${C_YELLOW}Установка wgcf...${C_RESET}"
+              mkdir -p "$HOME/.local/bin" && export PATH="$HOME/.local/bin:$PATH"
+              curl -fsSL "https://github.com/ViRb3/wgcf/releases/download/v2.3.1/wgcf_2.3.1_linux_${_A_WARP}" -o "$HOME/.local/bin/wgcf" && chmod +x "$HOME/.local/bin/wgcf" || { sleep 2; continue; }
+            fi
+          fi
+          if ! command -v wireproxy &>/dev/null; then
+            if [ -f "$INSTALLER_FILE" ]; then
+              eterna_install_tool "wireproxy" "bin" "wireproxy" \
+                "https://github.com/whyvl/wireproxy/releases/download/v1.1.3/wireproxy_linux_${_A_WARP}.tar.gz" \
+                "wireproxy" || { sleep 2; continue; }
+            else
+              echo -e "  ${C_YELLOW}Установка wireproxy...${C_RESET}"
+              mkdir -p "$HOME/.local/bin" /tmp/wp_dl && export PATH="$HOME/.local/bin:$PATH"
+              curl -fsSL "https://github.com/whyvl/wireproxy/releases/download/v1.1.3/wireproxy_linux_${_A_WARP}.tar.gz" -o /tmp/wp_dl/wp.tar.gz \
+                && tar -xzf /tmp/wp_dl/wp.tar.gz -C /tmp/wp_dl && mv /tmp/wp_dl/wireproxy "$HOME/.local/bin/wireproxy" && chmod +x "$HOME/.local/bin/wireproxy" \
+                || { rm -rf /tmp/wp_dl; sleep 2; continue; }
+              rm -rf /tmp/wp_dl
+            fi
+          fi
+
+          _WARP_DIR="$HOME/.config/eterna/user/warp"
+          mkdir -p "$_WARP_DIR" "$HOME/.cache/eterna/logs" && chmod 700 "$_WARP_DIR" "$HOME/.cache/eterna/logs"
+          if [ ! -f "$_WARP_DIR/wgcf-account.toml" ]; then
+            echo -e "  ${C_CYAN}Регистрация бесплатного профиля WARP...${C_RESET}"
+            (cd "$_WARP_DIR" && wgcf register --accept-tos >/dev/null 2>&1) || { echo -e "  ${C_RED}❌ Не удалось зарегистрировать WARP.${C_RESET}"; sleep 2; continue; }
+          fi
+          if [ ! -f "$_WARP_DIR/wgcf-profile.conf" ]; then
+            (cd "$_WARP_DIR" && wgcf generate >/dev/null 2>&1) || { echo -e "  ${C_RED}❌ Не удалось сгенерировать профиль WARP.${C_RESET}"; sleep 2; continue; }
+          fi
+          chmod 600 "$_WARP_DIR/wgcf-account.toml" "$_WARP_DIR/wgcf-profile.conf" 2>/dev/null || true
+
+          cat << EOF > "$_WARP_DIR/wireproxy.conf"
+WGConfig = $_WARP_DIR/wgcf-profile.conf
+
+[Socks5]
+BindAddress = 127.0.0.1:40000
+EOF
+          chmod 600 "$_WARP_DIR/wireproxy.conf"
+          pkill -x wireproxy 2>/dev/null || true
+          sleep 0.2
+          _WP_OK=0
+          for _ep in "162.159.192.1:500" "162.159.192.1:4500" "engage.cloudflareclient.com:2408" "162.159.193.1:2408" "162.159.195.1:2408"; do
+            sed -i "s|^Endpoint = .*|Endpoint = ${_ep}|" "$_WARP_DIR/wgcf-profile.conf"
+            nohup wireproxy -c "$_WARP_DIR/wireproxy.conf" > "$HOME/.cache/eterna/logs/wireproxy.log" 2>&1 &
+            sleep 1.8
+            if curl -4 -fsS --max-time 4 --socks5-hostname 127.0.0.1:40000 https://cloudflare.com/cdn-cgi/trace 2>/dev/null | grep -q "warp=on"; then
+              _WP_OK=1
+              break
+            fi
+            pkill -x wireproxy 2>/dev/null || true
+            sleep 0.2
+          done
+
+          cat << 'EOF' > "$USER_CONF"
+# Proxychains-NG Configuration (Cloudflare WARP)
+strict_chain
+proxy_dns
+remote_dns_subnet 224
+tcp_read_time_out 15000
+tcp_connect_time_out 8000
+
+[ProxyList]
+socks5 127.0.0.1 40000
+EOF
+          echo ""
+          if [ "$_WP_OK" -eq 1 ]; then
+            echo -e "  ${C_GREEN}✔ Cloudflare WARP активен на 127.0.0.1:40000 и подключён к proxychains.${C_RESET}"
+          else
+            echo -e "  ${C_YELLOW}⚠️ WARP не прошёл рукопожатие (хостер режет UDP WireGuard) — используйте Xray (п. 2) или свой прокси (п. 3).${C_RESET}"
+          fi
+          sleep 1.8
+          ;;
         2)
+          clear
+          echo ""
+          echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🔒 XRAY-КЛИЕНТ ДЛЯ PROXYCHAINS (127.0.0.1:10808) ${C_RESET}"
+          echo ""
+          if ! command -v xray &>/dev/null; then
+            _AX=$(uname -m)
+            [ "$_AX" = "aarch64" ] && _A_XR="arm64-v8a" || _A_XR="64"
+            if [ -f "$INSTALLER_FILE" ]; then
+              eterna_install_tool "xray" "bin" "xray" \
+                "https://github.com/XTLS/Xray-core/releases/download/v26.12.22/Xray-linux-${_A_XR}.zip" \
+                "xray" || { sleep 2; continue; }
+            else
+              echo -e "  ${C_RED}❌ Бинарник xray не найден.${C_RESET}"; sleep 2; continue
+            fi
+          fi
+          echo -e "  ${C_GRAY}Вставьте ссылку vless:// от вашего Xray-сервера:${C_RESET}"
+          echo ""
+          _VLESS_URL=""
+          read -e -p "> " _VLESS_URL
+          [[ -z "$_VLESS_URL" || "$_VLESS_URL" == "clear" ]] && continue
+          _XC_DIR="$HOME/.config/eterna/user/xray-client"
+          mkdir -p "$_XC_DIR" "$HOME/.cache/eterna/logs" && chmod 700 "$_XC_DIR" "$HOME/.cache/eterna/logs"
+          if ! python3 - "$_VLESS_URL" "$_XC_DIR/config.json" << 'PYEOF'
+import json, sys, urllib.parse
+u = urllib.parse.urlparse(sys.argv[1].strip())
+if u.scheme != "vless" or not u.username or not u.hostname or not u.port:
+    sys.exit(1)
+q = dict(urllib.parse.parse_qsl(u.query))
+net = q.get("type", "tcp")
+stream = {
+    "network": net,
+    "security": q.get("security", "reality"),
+    "realitySettings": {
+        "fingerprint": q.get("fp", "chrome"),
+        "serverName": q.get("sni", ""),
+        "publicKey": q.get("pbk", ""),
+        "shortId": q.get("sid", ""),
+        "spiderX": "/"
+    }
+}
+user = {"id": u.username, "encryption": q.get("encryption", "none")}
+if net == "xhttp":
+    stream["xhttpSettings"] = {"path": q.get("path", "/"), "mode": q.get("mode", "auto")}
+elif q.get("flow"):
+    user["flow"] = q["flow"]
+cfg = {
+    "log": {"loglevel": "warning"},
+    "inbounds": [{"tag": "socks-in", "listen": "127.0.0.1", "port": 10808, "protocol": "socks", "settings": {"udp": True}}],
+    "outbounds": [{"tag": "proxy", "protocol": "vless", "settings": {"vnext": [{"address": u.hostname, "port": u.port, "users": [user]}]}, "streamSettings": stream}]
+}
+with open(sys.argv[2], "w", encoding="utf-8") as f:
+    json.dump(cfg, f, indent=2)
+PYEOF
+          then
+            echo -e "\n  ${C_RED}❌ Неверный формат ссылки vless://.${C_RESET}"; sleep 2; continue
+          fi
+          chmod 600 "$_XC_DIR/config.json"
+          if ! xray run -test -c "$_XC_DIR/config.json" >/dev/null 2>&1; then
+            echo -e "\n  ${C_RED}❌ Ошибка проверки конфига Xray.${C_RESET}"; sleep 2; continue
+          fi
+          pkill -f "xray run -c $_XC_DIR/config.json" 2>/dev/null || true
+          sleep 0.2
+          nohup xray run -c "$_XC_DIR/config.json" > "$HOME/.cache/eterna/logs/xray-client.log" 2>&1 &
+          _XR_OK=0
+          for _ in {1..10}; do
+            if timeout 1 bash -c "true >/dev/tcp/127.0.0.1/10808" 2>/dev/null; then _XR_OK=1; break; fi
+            sleep 0.3
+          done
+          cat << 'EOF' > "$USER_CONF"
+# Proxychains-NG Configuration (Xray Client)
+strict_chain
+proxy_dns
+remote_dns_subnet 224
+tcp_read_time_out 15000
+tcp_connect_time_out 8000
+
+[ProxyList]
+socks5 127.0.0.1 10808
+EOF
+          echo ""
+          if [ "$_XR_OK" -eq 1 ]; then
+            echo -e "  ${C_GREEN}✔ Xray-клиент запущен на 127.0.0.1:10808 и подключён к proxychains.${C_RESET}"
+          else
+            echo -e "  ${C_YELLOW}⚠️ Xray-клиент запущен, но порт 10808 пока не отвечает.${C_RESET}"
+          fi
+          sleep 1.8
+          ;;
+        4)
           micro "$USER_CONF"
           ;;
         *)
@@ -298,15 +479,24 @@ EOF
       clear
       mkdir -p "$HOME/.cache/eterna/logs" && chmod 700 "$HOME/.cache/eterna/logs"
       _PC_LOG="$HOME/.cache/eterna/logs/proxychains.log"
+      _WP_LOG="$HOME/.cache/eterna/logs/wireproxy.log"
+      _XR_LOG="$HOME/.cache/eterna/logs/xray-client.log"
       touch "$_PC_LOG" && chmod 600 "$_PC_LOG"
+      _LOG_FILES=("$_PC_LOG")
+      [ -s "$_WP_LOG" ] && _LOG_FILES+=("$_WP_LOG")
+      [ -s "$_XR_LOG" ] && _LOG_FILES+=("$_XR_LOG")
       if command -v lnav &>/dev/null; then
-        lnav "$_PC_LOG"
+        lnav "${_LOG_FILES[@]}"
       else
         echo ""
-        echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} ЖУРНАЛ PROXYCHAINS ${C_RESET}"
+        echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} ЖУРНАЛ PROXYCHAINS / WARP / XRAY ${C_RESET}"
         echo ""
-        if [ -s "$_PC_LOG" ]; then
-          tail -n 25 "$_PC_LOG"
+        if [ -s "$_PC_LOG" ] || [ -s "$_WP_LOG" ] || [ -s "$_XR_LOG" ]; then
+          for _lf in "${_LOG_FILES[@]}"; do
+            [ -s "$_lf" ] || continue
+            echo -e "  ${C_CYAN}==> $(basename "$_lf")${C_RESET}"
+            tail -n 15 "$_lf"
+          done
         else
           echo -e "  ${C_GRAY}Логи пока пусты (команды через прокси ещё не выполнялись).${C_RESET}"
         fi

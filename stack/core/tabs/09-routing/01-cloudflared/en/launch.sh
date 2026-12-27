@@ -47,7 +47,7 @@ while true; do
   echo -e "  ${C_GREEN}3)${C_RESET} Quick launch for Dev ${C_GRAY}(Port 8080)${C_RESET}"
   echo -e "  ${C_GREEN}4)${C_RESET} Edit config"
   if [ -n "$_CF_ACTIVE" ]; then
-    echo -e "  ${C_GREEN}5)${C_RESET} Stop active cloudflared tunnels"
+    echo -e "  ${C_GREEN}5)${C_RESET} Stop active tunnels"
   else
     echo -e "  ${C_GRAY}5) Stop tunnels (none active)${C_RESET}"
   fi

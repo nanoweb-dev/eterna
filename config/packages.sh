@@ -59,7 +59,7 @@ fi
 # update on a rename); the fallback only matters when this file is sourced
 # outside the installer (standalone uninstall never consumes the tarball URL).
 ETERNA_DEV_TARBALL_URL="${ETERNA_GITHUB:-https://github.com/nanoweb-dev/eterna}/archive/refs/heads/master.tar.gz"
-ETERNA_REPO_TARBALL_URL="${ETERNA_REPO_TARBALL_URL:-${ETERNA_GITHUB:-https://github.com/nanoweb-dev/eterna}/archive/refs/tags/${ETERNA_RELEASE_TAG:-v26.12.0}.tar.gz}"
+ETERNA_REPO_TARBALL_URL="${ETERNA_REPO_TARBALL_URL:-${ETERNA_GITHUB:-https://github.com/nanoweb-dev/eterna}/archive/refs/tags/${ETERNA_RELEASE_TAG:-v26.12.4}.tar.gz}"
 ETERNA_DOCKER_INSTALL_URL="https://get.docker.com"
 # Crowdsec official PackageCloud repositories
 ETERNA_CROWDSEC_REPO_DEB="https://packagecloud.io/install/repositories/crowdsec/crowdsec/script.deb.sh"
@@ -144,9 +144,9 @@ PKG_MANIFEST=(
     "micro|vendor-core|-|url|micro|micro|micro|${ETERNA_BIN_DIR}|tar|micro-2.0.15/micro|https://github.com/zyedidia/micro/releases/download/v2.0.15/micro-2.0.15-${A_MICRO}.tar.gz|https://github.com/zyedidia/micro|MIT"
     "nnn|vendor-core|-|url|nnn|nnn|nnn|${ETERNA_BIN_DIR}|tar|nnn-static|https://github.com/jarun/nnn/releases/download/v5.3/nnn-static-5.3.${A_X86}.tar.gz|https://github.com/jarun/nnn|BSD-2-Clause"
     "btop|vendor-core|-|url|btop|btop|btop|${ETERNA_BIN_DIR}|tar|btop/bin/btop|https://github.com/aristocratos/btop/releases/download/v1.4.8/btop-${A_X86}-unknown-linux-musl.tar.gz|https://github.com/aristocratos/btop|Apache-2.0"
-    "fzf|vendor-core|-|url|fzf|fzf|fzf|${ETERNA_BIN_DIR}|tar|fzf|https://github.com/junegunn/fzf/releases/download/v0.75.0/fzf-0.75.0-linux_${A_GO}.tar.gz|https://github.com/junegunn/fzf|MIT"
+    "fzf|vendor-core|-|url|fzf|fzf|fzf|${ETERNA_BIN_DIR}|tar|fzf|https://github.com/junegunn/fzf/releases/download/v0.77.0/fzf-0.77.0-linux_${A_GO}.tar.gz|https://github.com/junegunn/fzf|MIT"
     "glow|vendor-core|-|url|glow|glow|glow|${ETERNA_BIN_DIR}|tar|glow_3.1.0_${A_LINUX_X86}/glow|https://github.com/charmbracelet/glow/releases/download/v3.1.0/glow_3.1.0_${A_LINUX_X86}.tar.gz|https://github.com/charmbracelet/glow|MIT"
-    "zoxide|vendor-core|-|url|zoxide|zoxide|zoxide|${ETERNA_BIN_DIR}|tar|zoxide|https://github.com/ajeetdsouza/zoxide/releases/download/v0.10.0/zoxide-0.10.0-${A_X86}-unknown-linux-musl.tar.gz|https://github.com/ajeetdsouza/zoxide|MIT"
+    "zoxide|vendor-core|-|url|zoxide|zoxide|zoxide|${ETERNA_BIN_DIR}|tar|zoxide|https://github.com/ajeetdsouza/zoxide/releases/download/v0.11.0/zoxide-0.11.0-${A_X86}-unknown-linux-musl.tar.gz|https://github.com/ajeetdsouza/zoxide|MIT"
     # Typing trainer, installed silently with the base set.
     # Dictionaries, aliases and stats stay isolated inside ~/.config/eterna/config/tt/.
     "tt|vendor-core|-|url|tt|tt|tt|${ETERNA_BIN_DIR}|raw|-|https://github.com/lemnos/tt/releases/download/v0.4.2/tt-linux|https://github.com/lemnos/tt|MIT"
@@ -156,26 +156,29 @@ PKG_MANIFEST=(
     "lnav|vendor-extra|-|url|lnav|lnav|lnav|${ETERNA_BIN_DIR}|zip|lnav-0.14.1/lnav|https://github.com/tstack/lnav/releases/download/v0.14.1/lnav-0.14.1-linux-musl-${A_X86}.zip|https://github.com/tstack/lnav|BSD-2-Clause"
 
     # ── LAZY / frame binaries (installed on demand, forced in full mode) ────
-    "croc|lazy|-|url|croc|croc|croc|${ETERNA_BIN_DIR}|tar|croc|https://github.com/schollz/croc/releases/download/v11.6.7/croc_v11.6.7_${A_CROC}.tar.gz|https://github.com/schollz/croc|MIT"
+    "croc|lazy|-|url|croc|croc|croc|${ETERNA_BIN_DIR}|tar|croc|https://github.com/schollz/croc/releases/download/v11.7.5/croc_v11.7.5_${A_CROC}.tar.gz|https://github.com/schollz/croc|MIT"
     "yazi|lazy|-|url|yazi|yazi|yazi|${ETERNA_BIN_DIR}|zip|yazi-${A_X86}-unknown-linux-gnu/yazi|https://github.com/sxyazi/yazi/releases/download/v26.9.1/yazi-${A_X86}-unknown-linux-gnu.zip|https://github.com/sxyazi/yazi|MIT"
     "ya|lazy|-|url|yazi|yazi|ya|${ETERNA_BIN_DIR}|zip|yazi-${A_X86}-unknown-linux-gnu/ya|https://github.com/sxyazi/yazi/releases/download/v26.9.1/yazi-${A_X86}-unknown-linux-gnu.zip|https://github.com/sxyazi/yazi|MIT"
     "dust|lazy|-|url|dust|dust|dust|${ETERNA_BIN_DIR}|tar|dust-v1.2.8-${A_X86}-unknown-linux-gnu/dust|https://github.com/bootandy/dust/releases/download/v1.2.8/dust-v1.2.8-${A_X86}-unknown-linux-gnu.tar.gz|https://github.com/bootandy/dust|Apache-2.0"
     "duf|lazy|-|url|duf|duf|duf|${ETERNA_BIN_DIR}|tar|duf|https://github.com/muesli/duf/releases/download/v0.9.1/duf_0.9.1_linux_${A_DUF}.tar.gz|https://github.com/muesli/duf|MIT"
     "procs|lazy|-|url|procs|procs|procs|${ETERNA_BIN_DIR}|zip|procs|https://github.com/dalance/procs/releases/download/v0.14.12/procs-v0.14.12-${A_X86}-linux.zip|https://github.com/dalance/procs|MIT"
-    "systemctl-tui|lazy|-|url|systemctl-tui|systemctl-tui|systemctl-tui|${ETERNA_BIN_DIR}|tar|systemctl-tui|https://github.com/rgwood/systemctl-tui/releases/download/v0.8.0/systemctl-tui-${A_X86}-unknown-linux-musl.tar.gz|https://github.com/rgwood/systemctl-tui|MIT"
+    "systemctl-tui|lazy|-|url|systemctl-tui|systemctl-tui|systemctl-tui|${ETERNA_BIN_DIR}|tar|systemctl-tui|https://github.com/rgwood/systemctl-tui/releases/download/v0.9.2/systemctl-tui-${A_X86}-unknown-linux-musl.tar.gz|https://github.com/rgwood/systemctl-tui|MIT"
     "bandwhich|lazy|-|url|bandwhich|bandwhich|bandwhich|${ETERNA_BIN_DIR}|tar|bandwhich|https://github.com/imsnif/bandwhich/releases/download/v0.23.1/bandwhich-v0.23.1-${A_X86}-unknown-linux-musl.tar.gz|https://github.com/imsnif/bandwhich|MIT"
     "gping|lazy|-|url|gping|gping|gping|${ETERNA_BIN_DIR}|tar|gping|https://github.com/orf/gping/releases/download/gping-v1.21.0/gping-Linux-musl-${A_X86}.tar.gz|https://github.com/orf/gping|MIT"
-    "doggo|lazy|-|url|doggo|doggo|doggo|${ETERNA_BIN_DIR}|tar|doggo|https://github.com/mr-karan/doggo/releases/download/v1.4.2/doggo-linux-${A_X86}.tar.gz|https://github.com/mr-karan/doggo|GPL-3.0"
+    "doggo|lazy|-|url|doggo|doggo|doggo|${ETERNA_BIN_DIR}|tar|doggo|https://github.com/mr-karan/doggo/releases/download/v1.5.0/doggo-linux-${A_X86}.tar.gz|https://github.com/mr-karan/doggo|GPL-3.0"
     "speedtest-go|lazy|-|url|speedtest-go|speedtest-go|speedtest-go|${ETERNA_BIN_DIR}|tar|speedtest-go|https://github.com/showwin/speedtest-go/releases/download/v1.8.3/speedtest-go_1.8.3_${A_LINUX_X86}.tar.gz|https://github.com/showwin/speedtest-go|MIT"
     "oha|lazy|-|url|oha|oha|oha|${ETERNA_BIN_DIR}|raw|-|https://github.com/hatoo/oha/releases/download/v1.17.0/oha-linux-${A_AMD64}|https://github.com/hatoo/oha|MIT"
     "trip|lazy|-|url|trippy|trippy|trip|${ETERNA_BIN_DIR}|tar|trippy-0.13.0-${A_X86}-unknown-linux-musl/trip|https://github.com/fujiapple852/trippy/releases/download/0.13.0/trippy-0.13.0-${A_X86}-unknown-linux-musl.tar.gz|https://github.com/fujiapple852/trippy|Apache-2.0"
     "trippy|lazy|-|url|trippy|trippy|trip|${ETERNA_BIN_DIR}|tar|trippy-0.13.0-${A_X86}-unknown-linux-musl/trip|https://github.com/fujiapple852/trippy/releases/download/0.13.0/trippy-0.13.0-${A_X86}-unknown-linux-musl.tar.gz|https://github.com/fujiapple852/trippy|Apache-2.0"
     "bore|lazy|-|url|bore|bore|bore|${ETERNA_BIN_DIR}|tar|bore|https://github.com/ekzhang/bore/releases/download/v0.6.0/bore-v0.6.0-${A_X86}-unknown-linux-musl.tar.gz|https://github.com/ekzhang/bore|MIT"
     "cloudflared|lazy|-|url|cloudflared|cloudflared|cloudflared|${ETERNA_BIN_DIR}|raw|-|https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-${A_AMD64}|https://github.com/cloudflare/cloudflared|Apache-2.0"
-    "xray|lazy|-|url|xray|xray-core|xray|${ETERNA_BIN_DIR}|zip|xray|https://github.com/XTLS/Xray-core/releases/download/v26.11.9/Xray-linux-${A_XRAY}.zip|https://github.com/XTLS/Xray-core|MPL-2.0"
+    "xray|lazy|-|url|xray|xray-core|xray|${ETERNA_BIN_DIR}|zip|xray|https://github.com/XTLS/Xray-core/releases/download/v26.12.22/Xray-linux-${A_XRAY}.zip|https://github.com/XTLS/Xray-core|MPL-2.0"
+    "wgcf|lazy|-|url|wgcf|wgcf|wgcf|${ETERNA_BIN_DIR}|raw|-|https://github.com/ViRb3/wgcf/releases/download/v2.3.1/wgcf_2.3.1_linux_${A_AMD64}|https://github.com/ViRb3/wgcf|MIT"
+    "wireproxy|lazy|-|url|wireproxy|wireproxy|wireproxy|${ETERNA_BIN_DIR}|tar|wireproxy|https://github.com/whyvl/wireproxy/releases/download/v1.1.3/wireproxy_linux_${A_AMD64}.tar.gz|https://github.com/whyvl/wireproxy|ISC"
     "atac|lazy|-|url|atac|atac|atac|${ETERNA_BIN_DIR}|tar|atac|https://github.com/Julien-cpsn/ATAC/releases/download/v0.24.0/atac-v0.24.0-${A_X86}-unknown-linux-musl.tar.gz|https://github.com/Julien-cpsn/ATAC|MIT"
     "lazysql|lazy|-|url|lazysql|lazysql|lazysql|${ETERNA_BIN_DIR}|tar|lazysql|https://github.com/jorgerojas26/lazysql/releases/download/v0.7.0/lazysql_${A_LINUX_X86}.tar.gz|https://github.com/jorgerojas26/lazysql|MIT"
-    "lazygit|lazy|-|url|lazygit|lazygit|lazygit|${ETERNA_BIN_DIR}|tar|lazygit|https://github.com/jesseduffield/lazygit/releases/download/v0.66.3/lazygit_0.66.3_${A_LAZYGIT}.tar.gz|https://github.com/jesseduffield/lazygit|MIT"
+    "lazygit|lazy|-|url|lazygit|lazygit|lazygit|${ETERNA_BIN_DIR}|tar|lazygit|https://github.com/jesseduffield/lazygit/releases/download/v0.69.0/lazygit_0.69.0_${A_LAZYGIT}.tar.gz|https://github.com/jesseduffield/lazygit|MIT"
+    "ttt|lazy|-|url|ttt|ttt|ttt|${ETERNA_BIN_DIR}|raw|-|https://github.com/eugenioenko/ttt/releases/download/v2.0.0/ttt-linux-${A_AMD64}|https://github.com/eugenioenko/ttt|MIT"
     "lazydocker|lazy|-|url|lazydocker|lazydocker|lazydocker|${ETERNA_BIN_DIR}|tar|lazydocker|https://github.com/jesseduffield/lazydocker/releases/download/v0.25.2/lazydocker_0.25.2_${A_LINUX_X86}.tar.gz|https://github.com/jesseduffield/lazydocker|MIT"
     "k9s|lazy|-|url|k9s|k9s|k9s|${ETERNA_BIN_DIR}|tar|k9s|https://github.com/derailed/k9s/releases/download/${K9S_VERSION}/k9s_Linux_${A_AMD64}.tar.gz|https://github.com/derailed/k9s|Apache-2.0"
     "trivy|lazy|-|url|trivy|trivy|trivy|${ETERNA_BIN_DIR}|tar|trivy|https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_${A_CROC}.tar.gz|https://github.com/aquasecurity/trivy|Apache-2.0"
@@ -189,6 +192,9 @@ PKG_MANIFEST=(
     "fx|lazy|-|url|fx|fx|fx|${ETERNA_BIN_DIR}|raw|-|https://github.com/antonmedv/fx/releases/download/40.0.2/fx_linux_${A_AMD64}|https://github.com/antonmedv/fx|MIT"
     "sd|lazy|-|url|sd|sd|sd|${ETERNA_BIN_DIR}|tar|sd-v1.1.0-${A_X86}-unknown-linux-musl/sd|https://github.com/chmln/sd/releases/download/v1.1.0/sd-v1.1.0-${A_X86}-unknown-linux-musl.tar.gz|https://github.com/chmln/sd|MIT"
     "viddy|lazy|-|url|viddy|viddy|viddy|${ETERNA_BIN_DIR}|tar|viddy|https://github.com/sachaos/viddy/releases/download/v1.3.1/viddy-v1.3.1-linux-${A_X86}.tar.gz|https://github.com/sachaos/viddy|MIT"
+    "jq|lazy|-|url|jq|jq|jq|${ETERNA_BIN_DIR}|raw|-|https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-linux-${A_AMD64}|https://github.com/jqlang/jq|MIT"
+    "yq|lazy|-|url|yq|yq|yq|${ETERNA_BIN_DIR}|raw|-|https://github.com/mikefarah/yq/releases/download/v4.55.1/yq_linux_${A_AMD64}|https://github.com/mikefarah/yq|MIT"
+    "delta|lazy|-|url|git-delta|git-delta|delta|${ETERNA_BIN_DIR}|tar|delta-0.25.0-${A_X86}-unknown-linux-gnu/delta|https://github.com/dandavison/delta/releases/download/0.25.0/delta-0.25.0-${A_X86}-unknown-linux-gnu.tar.gz|https://github.com/dandavison/delta|MIT"
 
     # ── LAZY / frame packages (cannot ship as a static binary) ──────────────
     "nmap|lazy|-|pkg|nmap|nmap|-|-|-|-|-|https://github.com/nmap/nmap|NPSL"

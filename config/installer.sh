@@ -245,6 +245,7 @@ eterna_install_tool() {
                     ${_s:+$_s }install -m 0755 "$_vbin" "/usr/local/bin/$_cmd"
                 ' _ "$_s" "$vendor_bin" "$cmd"
         else
+            local unpack
             url="$pkg_or_url"
             archive_path="$bin_in_archive"
             if [ "$url" = "$cmd" ] || [ -z "$url" ]; then
@@ -252,20 +253,19 @@ eterna_install_tool() {
                 url=$(_eterna_manifest_field "$cmd" 11 2>/dev/null || true)
                 [ -z "$archive_path" ] && archive_path=$(_eterna_manifest_field "$cmd" 10 2>/dev/null || true)
             fi
+            unpack=$(_eterna_manifest_field "$cmd" 9 2>/dev/null || true)
+            if [ -z "$unpack" ] || [ "$unpack" = "-" ]; then
+                case "$url" in
+                    *.zip) unpack="zip" ;;
+                    *.tar.bz2|*.tbz2|*.tbz) unpack="tbz" ;;
+                    *.tar.gz|*.tgz|*.tar.xz|*.txz) unpack="tar" ;;
+                    *) [ -n "$archive_path" ] && [ "$archive_path" != "-" ] && unpack="tar" || unpack="raw" ;;
+                esac
+            fi
+            [ "$unpack" != "raw" ] && { [ -z "$archive_path" ] || [ "$archive_path" = "-" ]; } && archive_path="$cmd"
 
             if [ -n "$url" ] && [ "$url" != "-" ]; then
-                if [ -n "$archive_path" ] && [ "$archive_path" != "-" ]; then
-                    # Archive with path inside
-                    run_with_spinner "Загрузка ${display}" \
-                        bash -c '
-                            _s="$1"; _url="$2"; _apath="$3"; _cmd="$4"
-                            _tmp=$(mktemp -d "${TMPDIR:-/tmp}/eterna_dl.XXXXXX") || exit 1
-                            curl -fsSL --connect-timeout 10 --max-time 600 --retry 3 --retry-delay 2 "$_url" -o "$_tmp/pkg.tar.gz" 2>/dev/null \
-                                && tar -xzf "$_tmp/pkg.tar.gz" -C "$_tmp" 2>/dev/null \
-                                && ${_s:+$_s }install -m 0755 "$_tmp/$_apath" "/usr/local/bin/$_cmd" 2>/dev/null
-                            _rc=$?; rm -rf "$_tmp"; exit "$_rc"
-                        ' _ "$_s" "$url" "$archive_path" "$cmd"
-                else
+                if [ "$unpack" = "raw" ]; then
                     # Single binary
                     run_with_spinner "Загрузка ${display}" \
                         bash -c '
@@ -275,6 +275,34 @@ eterna_install_tool() {
                                 && ${_s:+$_s }install -m 0755 "$_tmp" "/usr/local/bin/$_cmd" 2>/dev/null
                             _rc=$?; rm -f "$_tmp"; exit "$_rc"
                         ' _ "$_s" "$url" "$cmd"
+                else
+                    # Archive (zip, tbz, or tar.*) with path inside
+                    run_with_spinner "Загрузка ${display}" \
+                        bash -c '
+                            _s="$1"; _url="$2"; _apath="$3"; _cmd="$4"; _unpack="$5"
+                            _tmp=$(mktemp -d "${TMPDIR:-/tmp}/eterna_dl.XXXXXX") || exit 1
+                            _rc=1
+                            if curl -fsSL --connect-timeout 10 --max-time 600 --retry 3 --retry-delay 2 "$_url" -o "$_tmp/pkg" 2>/dev/null; then
+                                case "$_unpack" in
+                                    zip)
+                                        unzip -q -o "$_tmp/pkg" "$_apath" -d "$_tmp/out" 2>/dev/null \
+                                            && ${_s:+$_s }install -m 0755 "$_tmp/out/$_apath" "/usr/local/bin/$_cmd" 2>/dev/null
+                                        _rc=$?
+                                        ;;
+                                    tbz)
+                                        tar -xjf "$_tmp/pkg" -C "$_tmp" 2>/dev/null \
+                                            && ${_s:+$_s }install -m 0755 "$_tmp/$_apath" "/usr/local/bin/$_cmd" 2>/dev/null
+                                        _rc=$?
+                                        ;;
+                                    *)
+                                        tar -xf "$_tmp/pkg" -C "$_tmp" 2>/dev/null \
+                                            && ${_s:+$_s }install -m 0755 "$_tmp/$_apath" "/usr/local/bin/$_cmd" 2>/dev/null
+                                        _rc=$?
+                                        ;;
+                                esac
+                            fi
+                            rm -rf "$_tmp"; exit "$_rc"
+                        ' _ "$_s" "$url" "$archive_path" "$cmd" "$unpack"
                 fi
             else
                 clear
@@ -320,6 +348,16 @@ _eterna_build_dir_list() {
         echo -e "[ Enter path manually ]"
     fi
     printf "%-14s\t%s\n" "Home (~)" "$HOME"
+
+    # User subdirectories in HOME (1st level only, skip noise) right after Home
+    for _d in "$HOME"/*; do
+        [ -d "$_d" ] || continue
+        local _b
+        _b="$(basename "$_d")"
+        [[ "$_b" == Downloads || "$_b" == snap || "$_b" == go || "$_b" == temp_* || "$_b" == .* ]] && continue
+        printf "%-14s\t%s\n" "$_b" "$_d"
+    done
+
     printf "%-14s\t%s\n" "Root (/)" "/"
     [ -d "$HOME/Downloads" ] && printf "%-14s\t%s\n" "Downloads" "$HOME/Downloads"
     [ -d "/var/lib/docker" ] && printf "%-14s\t%s\n" "Docker" "/var/lib/docker"
@@ -328,15 +366,6 @@ _eterna_build_dir_list() {
     [ -d "$HOME/.config" ]   && printf "%-14s\t%s\n" "Config" "$HOME/.config"
     [ -d "/etc" ]            && printf "%-14s\t%s\n" "System/etc" "/etc"
     [ -d "/tmp" ]            && printf "%-14s\t%s\n" "Temp" "/tmp"
-
-    # User subdirectories in HOME (1st level only, skip noise)
-    for _d in "$HOME"/*; do
-        [ -d "$_d" ] || continue
-        local _b
-        _b="$(basename "$_d")"
-        [[ "$_b" == Downloads || "$_b" == snap || "$_b" == go || "$_b" == temp_* || "$_b" == .* ]] && continue
-        printf "%-14s\t%s\n" "$_b" "$_d"
-    done
 }
 
 # Build standard file/folder list for transfers and pickers
@@ -401,13 +430,13 @@ _eterna_build_git_repo_list() {
     else
         echo -e "[ Enter path manually ]"
     fi
-    [ -d "$HOME/demo-repo/.git" ] && printf "%-16s\t%s\n" "🐙 demo-repo" "$HOME/demo-repo"
+    [ -d "$HOME/demo-repo/.git" ] && printf "%-16s\t%s\n" "⎇ demo-repo" "$HOME/demo-repo"
     find "$HOME" -maxdepth 4 -type d -name ".git" 2>/dev/null | \
         grep -vE '/mnt|/node_modules/|/\.local/|/\.config/|/\.nvm/|/\.cache/|/\.cargo/|demo-repo' | \
         sed 's|/\.git$||' | sort -u | while read -r repo; do
             [ -d "$repo" ] || continue
             local b="$(basename "$repo")"
-            printf "%-16s\t%s\n" "🐙 $b" "$repo"
+            printf "%-16s\t%s\n" "⎇ $b" "$repo"
         done
 }
 

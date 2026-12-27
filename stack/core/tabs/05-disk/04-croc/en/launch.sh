@@ -41,7 +41,7 @@ while true; do
   # Lazy install: fires only after user picks an action, not on frame open.
   # croc — static binary (MIT) from vendor bundle or GitHub release.
   eterna_install_tool "croc" "bin" "croc" \
-    "https://github.com/schollz/croc/releases/download/v11.6.7/croc_v11.6.7_${A_CROC:-Linux-64bit}.tar.gz" "croc" || continue
+    "https://github.com/schollz/croc/releases/download/v11.7.5/croc_v11.7.5_${A_CROC:-Linux-64bit}.tar.gz" "croc" || continue
 
   # Clean screen on action selection (requested for croc)
   clear

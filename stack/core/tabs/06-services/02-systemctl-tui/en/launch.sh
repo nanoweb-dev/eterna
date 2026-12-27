@@ -69,7 +69,7 @@ while true; do
   # Lazy install: fires only when user triggers launch
   # systemctl-tui — static binary (MIT) from vendor bundle or GitHub release.
   eterna_install_tool "systemctl-tui" "bin" "systemctl-tui" \
-    "https://github.com/rgwood/systemctl-tui/releases/download/v0.8.0/systemctl-tui-${A_X86}-unknown-linux-musl.tar.gz" "systemctl-tui" || continue
+    "https://github.com/rgwood/systemctl-tui/releases/download/v0.9.2/systemctl-tui-${A_X86}-unknown-linux-musl.tar.gz" "systemctl-tui" || continue
 
   clear
   systemctl-tui

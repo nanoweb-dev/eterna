@@ -83,7 +83,7 @@ if [[ "$1" == "kill" ]] || [[ "$1" == "-kill" ]] || [[ "$1" == "--kill" ]] || [[
 fi
 
 if [[ "$1" == "restart" ]] || [[ "$1" == "--restart" ]] || [[ "$1" == "-r" ]]; then
-    exec "$SCRIPT_DIR/eterna" restart -w
+    exec "$SCRIPT_DIR/eterna" restart -w "${@:2}"
 fi
 
 _save_web_mode() {
@@ -228,7 +228,8 @@ if [ "$LOCAL_MODE" != "true" ] && [ -n "$PUB_IP" ] && [ "$IS_SSL" != "true" ]; t
             echo -e "  ${C_GRAY}Unencrypted HTTP on a public node is blocked to protect credentials.${C_RESET}\n"
             echo -e "  ${C_BOLD}Enable HTTPS:${C_RESET}"
             echo -e "    ${C_CYAN}eterna cert issue${C_RESET}                          ${C_GRAY}(auto Let's Encrypt via port 80)${C_RESET}"
-            echo -e "    ${C_CYAN}eterna cert use <fullchain> <privkey>${C_RESET}      ${C_GRAY}(reuse existing site certificate)${C_RESET}\n"
+            echo -e "    ${C_CYAN}eterna cert use <fullchain> <privkey>${C_RESET}      ${C_GRAY}(reuse existing site certificate)${C_RESET}"
+            echo -e "    ${C_CYAN}eterna -w --local${C_RESET}                          ${C_GRAY}(SSH tunnel only, no cert needed)${C_RESET}\n"
             echo -e "  ${C_RED}⚠️${C_RESET} ${C_GRAY}Quick test without SSL (unencrypted HTTP):${C_RESET} ${C_BOLD}eterna -w --insecure${C_RESET}\n"
             exit 1
         fi
@@ -329,10 +330,34 @@ if [ "$LOCAL_MODE" = "true" ]; then
     if [ -n "$PUB_IP" ]; then
         echo -e "  ${C_GRAY}Tunnel:    ${C_RESET}${C_BOLD}ssh -L ${PORT}:127.0.0.1:${PORT} ${USER}@${PUB_IP}${C_RESET}"
     fi
+    _LOCAL_HINT_MARKER="$HOME/.config/eterna/.web_local_hint_shown"
+    if [ ! -f "$_LOCAL_HINT_MARKER" ]; then
+        mkdir -p "$HOME/.config/eterna"
+        touch "$_LOCAL_HINT_MARKER"
+        _tunnel_host="${PUB_IP:-<server-ip>}"
+        echo ""
+        echo -e "  ${C_VIOLET}ℹ${C_RESET} ${C_BOLD}First-time Local Mode setup:${C_RESET}"
+        echo -e "    ${C_GRAY}1. Run on your PC:${C_RESET}  ${C_CYAN}ssh -f -N -L ${PORT}:127.0.0.1:${PORT} ${USER}@${_tunnel_host}${C_RESET}"
+        echo -e "       ${C_GRAY}(-f -N keeps the tunnel in background; closing it ends browser access)${C_RESET}"
+        echo -e "    ${C_GRAY}2. Open in browser:${C_RESET} ${C_CYAN}${URL}${C_RESET}"
+        echo -e "    ${C_GRAY}Switch to Public HTTPS later:${C_RESET} ${C_BOLD}eterna web stop && eterna -w --public${C_RESET}"
+    fi
 elif [ "$IS_SSL" = "true" ]; then
     echo -e "  ${C_GRAY}Security:  ${C_RESET}${C_GREEN}SSL / TLS Enabled${C_RESET}"
+    _PUBLIC_HINT_MARKER="$HOME/.config/eterna/.web_public_hint_shown"
+    if [ ! -f "$_PUBLIC_HINT_MARKER" ]; then
+        mkdir -p "$HOME/.config/eterna"
+        touch "$_PUBLIC_HINT_MARKER"
+        echo -e "  ${C_GRAY}Local SSH: ${C_RESET}${C_BOLD}eterna web stop && eterna -w --local${C_RESET} ${C_GRAY}(zero open ports)${C_RESET}"
+    fi
 elif [ "$ALLOW_INSECURE" = "true" ] && [ -n "$PUB_IP" ]; then
     echo -e "  ${C_GRAY}Security:  ${C_RESET}${C_RED}Insecure HTTP (Public IP)${C_RESET}"
+    _PUBLIC_HINT_MARKER="$HOME/.config/eterna/.web_public_hint_shown"
+    if [ ! -f "$_PUBLIC_HINT_MARKER" ]; then
+        mkdir -p "$HOME/.config/eterna"
+        touch "$_PUBLIC_HINT_MARKER"
+        echo -e "  ${C_GRAY}Local SSH: ${C_RESET}${C_BOLD}eterna web stop && eterna -w --local${C_RESET} ${C_GRAY}(zero open ports)${C_RESET}"
+    fi
 elif [ "$ALLOW_INSECURE" = "true" ]; then
     echo -e "  ${C_GRAY}Security:  ${C_RESET}${C_RED}Insecure HTTP (All Interfaces / LAN)${C_RESET}"
 elif [ "$IS_WSL" = "true" ]; then
@@ -342,7 +367,7 @@ else
 fi
 
 # Auto-open 9009/tcp in UFW only when it was closed before launch (marker tracks ownership)
-if { [ "$IS_SSL" = "true" ] || [ "$ALLOW_INSECURE" = "true" ]; } && command -v ufw &>/dev/null; then
+if { [ "$IS_SSL" = "true" ] || [ "$ALLOW_INSECURE" = "true" ] || [ "$IS_WSL" = "true" ]; } && command -v ufw &>/dev/null; then
     if _ufw_sudo ufw status 2>/dev/null | grep -q "^Status: active"; then
         if ! _ufw_sudo ufw status 2>/dev/null | grep -qE "^9009(/tcp)?[[:space:]]+ALLOW"; then
             if _ufw_sudo ufw allow 9009/tcp >/dev/null 2>&1; then

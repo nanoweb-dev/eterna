@@ -55,7 +55,7 @@ _pick_error_log() {
     elif [ "$sel" = "__MANUAL__" ]; then
       clear
       echo ""
-      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🚨 LOGS (LNAV ERROR) ${C_RESET}"
+      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🧾 LOGS (LNAV ERROR) ${C_RESET}"
       echo ""
       echo -e "  ${C_YELLOW}Manual error log path entry:${C_RESET}"
       echo -e "  ${C_GRAY}Enter path (e.g. /var/log/nginx/error.log)${C_RESET}"
@@ -67,7 +67,7 @@ _pick_error_log() {
   else
     clear
     echo ""
-    echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🚨 LOGS (LNAV ERROR) ${C_RESET}"
+    echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🧾 LOGS (LNAV ERROR) ${C_RESET}"
     echo ""
     echo -e "  ${C_YELLOW}Manual error log path entry:${C_RESET}"
     echo -e "  ${C_GRAY}Enter path (e.g. /var/log/nginx/error.log)${C_RESET}"
@@ -98,7 +98,7 @@ while true; do
       eterna_install_tool "lnav" "bin" "lnav" || { sleep 2; continue; }
     else
       echo ""
-      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🚨 LOGS (LNAV ERROR) ${C_RESET}"
+      echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🧾 LOGS (LNAV ERROR) ${C_RESET}"
       echo ""
       echo -e "  ${C_RED}lnav utility is not installed.${C_RESET}"
       echo ""
@@ -115,7 +115,7 @@ while true; do
   # If logs are not found, display TUI menu
   if [ -z "$CURRENT_ERROR_LOG" ]; then
     echo ""
-    echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🚨 LOGS (LNAV ERROR) ${C_RESET}"
+    echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🧾 LOGS (LNAV ERROR) ${C_RESET}"
     echo ""
     echo -e "  ${C_YELLOW}⚠️ Standard web server error logs not found.${C_RESET}"
     echo -e "  ${C_GRAY}Checked directories: nginx, apache2, caddy, traefik.${C_RESET}"
@@ -140,7 +140,7 @@ while true; do
       2)
         clear
         echo ""
-        echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🚨 LOGS (LNAV ERROR) ${C_RESET}"
+        echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🧾 LOGS (LNAV ERROR) ${C_RESET}"
         echo ""
         echo -e "  ${C_YELLOW}Manual error log path entry:${C_RESET}"
         echo -e "  ${C_GRAY}Enter path (e.g. /var/log/nginx/error.log)${C_RESET}"
@@ -177,7 +177,7 @@ while true; do
   # Educational / launch screen
   clear
   echo ""
-  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🚨 LOGS (LNAV ERROR) ${C_RESET}"
+  echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🧾 LOGS (LNAV ERROR) ${C_RESET}"
   echo ""
   echo -e "  ${C_GREEN}✔${C_RESET} ${C_GRAY}Log source:${C_RESET} ${C_BOLD}$CURRENT_ERROR_LOG${C_RESET}"
   echo ""

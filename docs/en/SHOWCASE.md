@@ -15,6 +15,7 @@
   <img src="../assets/screenshots/tabs/12_tab_databases.png" alt="12 Databases" width="1000"><br><br>
   <img src="../assets/screenshots/tabs/13_tab_api.png" alt="13 API" width="1000"><br><br>
   <img src="../assets/screenshots/tabs/14_tab_git.png" alt="14 Git" width="1000"><br><br>
-  <img src="../assets/screenshots/tabs/15_tab_manual.png" alt="15 Manual" width="1000">
+  <img src="../assets/screenshots/tabs/15_tab_ide.png" alt="15 IDE" width="1000"><br><br>
+  <img src="../assets/screenshots/tabs/16_tab_manual.png" alt="16 Manual" width="1000">
 </p>
 

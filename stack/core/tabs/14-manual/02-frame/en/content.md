@@ -134,6 +134,21 @@
 `fx .user.name`         # Extract specific property
 `fx Object.keys`        # Show list of root keys
 
+# 🔧 JQ
+`jq . FILE.json`        # Format and highlight JSON
+`jq -r '.ip' FILE`      # Extract raw string without quotes
+`jq 'keys' FILE`        # List root keys
+
+# 📄 YQ
+`yq '.' FILE.yaml`      # Format and highlight YAML
+`yq '.services' compose.yml` # Extract section from YAML
+`yq -o=json FILE.yaml`  # Convert YAML to JSON
+
+# 🔀 DELTA (GIT DIFF)
+`git diff | delta`      # Syntax-highlighted git diff
+`delta -s A B`          # Compare two files side-by-side
+`git config core.pager delta` # Set as default git pager
+
 # ⏱️ VIDDY (WATCH)
 `viddy -d CMD`          # Auto-repeat every second with diff highlight
 `viddy ps`              # Monitor running containers
