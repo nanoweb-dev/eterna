@@ -1,4 +1,4 @@
-# ⌨️ HOTKEYS
+# ⌨ HOTKEYS
 `Ctrl+C`                # Stop program
 `Ctrl+A` / `Ctrl+E`       # Jump to line start / end
 `Ctrl+W`                # Delete word before cursor
@@ -30,7 +30,7 @@
 `rm FILE`               # Delete file (permanently)
 `rm -rf DIR`            # Force delete directory
 
-# 🗜️ ARCHIVES (TAR / ZIP)
+# 🗜 ARCHIVES (TAR / ZIP)
 `tar -czvf ARC.tar.gz DIR` # Pack directory into tar.gz
 `tar -xzvf ARC.tar.gz`  # Extract tar.gz archive
 `unzip ARC.zip -d DIR`  # Extract zip into directory
@@ -56,7 +56,7 @@
 `ping -c 3 1.1.1.1`     # Quick ping: 3 packets
 `ss -tulpn`             # Open ports and listening processes
 
-# ⚙️ SYSTEM & SERVICES
+# ⚙ SYSTEM & SERVICES
 `systemctl status SVC`  # Service status
 `systemctl restart SVC` # Restart service
 `journalctl -u SVC -f`  # Follow service logs live
@@ -149,13 +149,13 @@
 `delta -s A B`          # Compare two files side-by-side
 `git config core.pager delta` # Set as default git pager
 
-# ⏱️ VIDDY (WATCH)
+# ⏱ VIDDY (WATCH)
 `viddy -d CMD`          # Auto-repeat every second with diff highlight
 `viddy ps`              # Monitor running containers
 `viddy ss`              # Monitor open ports
 
 <!-- specify only the subfolder language on line after `tt hard` as an additional detail (do not show tt-en) -->
-# ⌨️ TT (TOUCH TYPING METHOD TRAINER)
+# ⌨ TT (TOUCH TYPING METHOD TRAINER)
 `tt`                    # Calm typing without timer
 `tt time`               # 30-second speed sprint (tt -t)
 `tt hard`               # Hardcore: 80 words in 45s marathon (tt -h)

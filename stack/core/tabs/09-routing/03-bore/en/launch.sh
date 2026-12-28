@@ -92,7 +92,7 @@ while true; do
   if [ "$CHOICE" = "5" ]; then
     clear
     echo ""
-    echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🛰️ OWN BORE SERVER (PORT 7835) ${C_RESET}"
+    echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} 🛰 OWN BORE SERVER (PORT 7835) ${C_RESET}"
     echo ""
     _NODE_IP=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src") print $(i+1)}' | head -n1)
     if [ -z "$_NODE_IP" ] || [[ "$_NODE_IP" =~ ^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.) ]]; then

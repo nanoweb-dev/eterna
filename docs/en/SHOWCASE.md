@@ -1,7 +1,8 @@
 # 🔭 ETERNA — Showcase
 
 <p align="center">
-  <!-- <img src="../assets/screenshots/tabs/01_tab_init.png" alt="01 Terminal" width="1000"><br><br> -->
+  <img src="../assets/screenshots/tabs/00_tab_moon.png" alt="00 Moon" width="1000"><br><br>
+  <img src="../assets/screenshots/tabs/01_tab_terminal.png" alt="01 Terminal" width="1000"><br><br>
   <img src="../assets/screenshots/tabs/02_tab_main.png" alt="02 Main" width="1000"><br><br>
   <img src="../assets/screenshots/tabs/03_tab_disk.png" alt="03 Disk" width="1000"><br><br>
   <img src="../assets/screenshots/tabs/04_tab_services.png" alt="04 Services" width="1000"><br><br>

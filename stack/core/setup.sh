@@ -62,7 +62,7 @@ W_KILL_PROMPT="${W_KILL_PROMPT:-Close ETERNA? (y/n)}"
 
 # Global tmux options (set once per session)
 tmux set-option -g default-terminal "tmux-256color"
-tmux set-option -ag terminal-overrides ",xterm-256color:Tc,xterm*:Tc"
+tmux set-option -ag terminal-overrides ",xterm-256color:Tc,xterm*:Tc,xterm*:rep@"
 tmux set-option -s -a terminal-features '*:!ccolour' 2>/dev/null || true
 # Match web panel background (#1e1e1e) instead of host terminal default
 tmux set-option -g window-style "bg=${TMUX_WINDOW_BG:-#1e1e1e},fg=${TMUX_WINDOW_FG:-#d4d4d4}"
@@ -120,7 +120,8 @@ tmux bind-key -T copy-mode MouseUp1Pane send-keys -X cancel
 # GUARD: Cancel copy-mode search and forward slash directly to pane
 tmux bind-key -T copy-mode-vi / "send-keys -X cancel ; send-keys /"
 tmux bind-key -T copy-mode / "send-keys -X cancel ; send-keys /"
-tmux bind-key -n Escape if-shell -F "#{window_zoomed_flag}" "resize-pane -Z" "send-keys Escape"
+tmux set-option -s escape-time 0
+tmux bind-key -n Escape if-shell -F "#{&&:#{window_zoomed_flag},#{!=:#{@is_dot},1}}" "resize-pane -Z" "send-keys Escape"
 # GUARD: Block Ctrl+D only at bare shell prompts (allow DuplicateLine/etc. in fullscreen TUIs)
 tmux bind-key -n C-d if-shell -F '#{&&:#{m:*sh*,#{pane_current_command}},#{!:#{alternate_on}}}' '' 'send-keys C-d'
 # WORKAROUND: Upstream nnn blocks NNN_OPENER on 0-byte files; route Enter/Right through $EDITOR
@@ -144,11 +145,16 @@ tmux bind-key -n M-WheelDownPane next-window
 tmux set-option -g cursor-style blinking-block 2>/dev/null || true
 tmux set-option -g status-left " "
 tmux set-option -g status-left-length 20
-tmux set-option -g window-status-format " #W "
-tmux set-option -g window-status-current-format " #W "
+tmux set-option -g window-status-format "#{?@is_dot,, #W #[bg=${TMUX_STATUS_BG:-green}]#[fg=${TMUX_STATUS_FG:-black}] }"
+tmux set-option -g window-status-current-format "#{?@is_dot,, #W #[bg=${TMUX_STATUS_BG:-green}]#[fg=${TMUX_STATUS_FG:-black}] }"
+tmux set-option -g window-status-separator ""
 tmux set-option -g window-status-current-style "bg=${TMUX_ACTIVE_WIN_BG:-black},fg=${TMUX_ACTIVE_WIN_FG:-green}"
 tmux set-option -g status-style "bg=${TMUX_STATUS_BG:-green},fg=${TMUX_STATUS_FG:-black}"
-tmux set-option -g status-right "#[bg=${TMUX_STATUS_BG:-green},fg=${TMUX_STATUS_FG:-black}] %d %b %Y | %H:%M "
+tmux set-option -g @moon_color "#23D18B"
+tmux set-option -g status-right-length 40
+tmux set-option -g status-right "#[range=user|moon]#{?#{==:#{@raw_name},moon},#[bg=${TMUX_ACTIVE_WIN_BG:-black}],#[bg=#1d6e52]}#[fg=#{@moon_color}] ● #[norange]#[bg=${TMUX_STATUS_BG:-green},fg=${TMUX_STATUS_FG:-black}] %d %b %Y | %H:%M "
+tmux bind-key -n MouseDown1Status if-shell -F "#{==:#{mouse_status_range},moon}" "select-window -t :Moon" "select-window -t ="
+tmux bind-key -n MouseDown1StatusRight if-shell -F "#{==:#{mouse_status_range},moon}" "select-window -t :Moon" ""
 tmux set-option -g pane-border-status top
 tmux set-option -g pane-border-format " [ #{@custom_pane_title} ] "
 tmux set-option -g pane-active-border-style "fg=${TMUX_ACTIVE_BORDER_FG:-green},bg=${TMUX_WINDOW_BG:-#1e1e1e}"
@@ -462,6 +468,14 @@ tmux new-window -t $SESSION -n "$(_tab_name 15-k8s)"
 tmux set-window-option -t $SESSION:"$(_tab_name 15-k8s)" @raw_name "k8s"
 _launch_frame "$TAB/15-k8s/01-k9s" "$(_pane_title 15-k8s/01-k9s)"
 
+# Tab 17: Moon (compact status dot on tab bar, full-window timeline radar)
+tmux new-window -t $SESSION -n "$(_tab_name 17-moon)"
+tmux set-window-option -t $SESSION:"$(_tab_name 17-moon)" @raw_name "moon"
+tmux set-window-option -t $SESSION:"$(_tab_name 17-moon)" @is_dot 1
+tmux set-window-option -t $SESSION:"$(_tab_name 17-moon)" @tab_alert 0
+tmux set-window-option -t $SESSION:"$(_tab_name 17-moon)" @tab_color "#23D18B"
+_launch_frame "$TAB/17-moon/01-moon" "$(_pane_title 17-moon/01-moon)"
+
 # Reorder: bottom panel display order via TAB_ORDER
 # Stash windows on temporary high indexes (20+) to avoid swap collisions.
 TAB_ORDER=(
@@ -481,6 +495,7 @@ TAB_ORDER=(
   12-git
   16-ide
   14-manual
+  17-moon
 )
 
 _stash_idx=20

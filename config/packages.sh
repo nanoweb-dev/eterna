@@ -59,7 +59,7 @@ fi
 # update on a rename); the fallback only matters when this file is sourced
 # outside the installer (standalone uninstall never consumes the tarball URL).
 ETERNA_DEV_TARBALL_URL="${ETERNA_GITHUB:-https://github.com/nanoweb-dev/eterna}/archive/refs/heads/master.tar.gz"
-ETERNA_REPO_TARBALL_URL="${ETERNA_REPO_TARBALL_URL:-${ETERNA_GITHUB:-https://github.com/nanoweb-dev/eterna}/archive/refs/tags/${ETERNA_RELEASE_TAG:-v26.12.4}.tar.gz}"
+ETERNA_REPO_TARBALL_URL="${ETERNA_REPO_TARBALL_URL:-${ETERNA_GITHUB:-https://github.com/nanoweb-dev/eterna}/archive/refs/tags/${ETERNA_RELEASE_TAG:-v26.12.5}.tar.gz}"
 ETERNA_DOCKER_INSTALL_URL="https://get.docker.com"
 # Crowdsec official PackageCloud repositories
 ETERNA_CROWDSEC_REPO_DEB="https://packagecloud.io/install/repositories/crowdsec/crowdsec/script.deb.sh"
@@ -150,6 +150,7 @@ PKG_MANIFEST=(
     # Typing trainer, installed silently with the base set.
     # Dictionaries, aliases and stats stay isolated inside ~/.config/eterna/config/tt/.
     "tt|vendor-core|-|url|tt|tt|tt|${ETERNA_BIN_DIR}|raw|-|https://github.com/lemnos/tt/releases/download/v0.4.2/tt-linux|https://github.com/lemnos/tt|MIT"
+    "eterna-moon|vendor-core|-|url|eterna-moon|eterna-moon|eterna-moon|${ETERNA_BIN_DIR}|raw|-|https://github.com/nanoweb-dev/eterna-moon/releases/download/v0.1.0/eterna-moon|https://github.com/nanoweb-dev/eterna-moon|MIT"
 
     # ── VENDOR-EXTRA (extended stack, full install only) ────────────────────
     "bat|vendor-extra|-|url|bat|bat|bat|${ETERNA_BIN_DIR}|tar|bat-v0.27.0-${A_X86}-unknown-linux-musl/bat|https://github.com/sharkdp/bat/releases/download/v0.27.0/bat-v0.27.0-${A_X86}-unknown-linux-musl.tar.gz|https://github.com/sharkdp/bat|MIT"

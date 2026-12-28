@@ -41,13 +41,18 @@ fi
 if [[ "$1" == "stop" ]]; then
     echo -e "\n  Stopping ETERNA Web Panel..."
     local_uid=$(id -u)
+    pkill -u "$local_uid" -f "eterna-moon push-proxy" 2>/dev/null || true
+    pkill -u "$local_uid" -f "ttyd -p 9010" 2>/dev/null || true
     pkill -u "$local_uid" -f "ttyd -p 9009" 2>/dev/null || true
     pkill -u "$local_uid" -f "ttyd -p 2222" 2>/dev/null || true
     pkill -u "$local_uid" -f "python3 -m http.server 9009" 2>/dev/null || true
-    fuser -k 9009/tcp 2>/dev/null || true
+    fuser -k 9009/tcp 9010/tcp 2>/dev/null || true
     sleep 0.2
     if pgrep -u "$local_uid" -f "[t]tyd -p 9009" >/dev/null; then
         pkill -u "$local_uid" -9 -f "ttyd -p 9009" 2>/dev/null || true
+    fi
+    if pgrep -u "$local_uid" -f "[e]terna-moon push-proxy" >/dev/null; then
+        pkill -u "$local_uid" -9 -f "eterna-moon push-proxy" 2>/dev/null || true
     fi
 
     _ufw_close_9009_if_managed
@@ -61,10 +66,12 @@ if [[ "$1" == "kill" ]] || [[ "$1" == "-kill" ]] || [[ "$1" == "--kill" ]] || [[
     echo -e "  ${C_VIOLET}✔${C_RESET} ${C_GRAY}ETERNA killed: web panel + console session.${C_RESET}\n"
 
     local_uid=$(id -u)
+    pkill -u "$local_uid" -9 -f "eterna-moon push-proxy" 2>/dev/null || true
+    pkill -u "$local_uid" -9 -f "ttyd -p 9010" 2>/dev/null || true
     pkill -u "$local_uid" -9 -f "ttyd -p 9009" 2>/dev/null || true
     pkill -u "$local_uid" -9 -f "ttyd -p 2222" 2>/dev/null || true
     pkill -u "$local_uid" -9 -f "python3 -m http.server 9009" 2>/dev/null || true
-    fuser -k 9009/tcp 2>/dev/null || true
+    fuser -k 9009/tcp 9010/tcp 2>/dev/null || true
 
     for s in $(tmux list-sessions -F '#{session_name}' 2>/dev/null | grep -E '^user_env(_|$)'); do
         timeout 1 tmux kill-session -t "$s" 2>/dev/null || true
@@ -296,25 +303,58 @@ echo -e "\n  🌐 ETERNA Web Panel\n"
 THEME_DARK='{"background": "#1e1e1e", "foreground": "#d4d4d4", "cursor": "#ffffff", "black": "#000000", "red": "#cd3131", "green": "#0dbc79", "yellow": "#e5e510", "blue": "#2472c8", "magenta": "#bc3fbc", "cyan": "#11a8cd", "white": "#e5e5e5", "brightBlack": "#666666", "brightRed": "#f14c4c", "brightGreen": "#23d18b", "brightYellow": "#f5f543", "brightBlue": "#3b8eea", "brightMagenta": "#d670d6", "brightCyan": "#29b8db", "brightWhite": "#e5e5e5"}'
 
 # Skip startup when the panel is already running
-if pgrep -f "ttyd -p $PORT" >/dev/null; then
+if pgrep -f "eterna-moon push-proxy" >/dev/null || pgrep -f "ttyd -p $PORT" >/dev/null; then
     echo -e "  ${C_GRAY}(Server is already running)${C_RESET}"
 else
     # Stop leftover web processes before a clean start (the console session
     # is kept on purpose — `eterna cli` reuses it by design)
     "$SCRIPT_DIR/eterna-web" stop >/dev/null 2>&1
-    
-    # Single process: ttyd serves the UI and the WebSocket on one port, which
-    # eliminates ERR_CONNECTION_REFUSED under WSL2 (everything runs on 9009).
-    setsid -f ttyd -p $PORT "${BIND_FLAGS[@]}" -a -W \
-        -I "$UI_DIR/index.html" \
-        -t cursorBlink=true \
-        -t cursorStyle=block \
-        -t fontSize=13 \
-        -t "fontFamily=Consolas, Cascadia Mono, JetBrains Mono, Liberation Mono, Menlo, monospace" \
-        -t "theme=$THEME_DARK" \
-        "${AUTH_FLAGS[@]}" \
-        "${SSL_FLAGS[@]}" \
-        env ETERNA_WEB=1 "$SCRIPT_DIR/eterna" cli >/dev/null 2>&1
+
+    if command -v eterna-moon &>/dev/null; then
+        # Run ttyd on loopback :9010 behind eterna-moon push-proxy on :9009 so
+        # /sw.js and /api/push/* are served from the same origin for real PWA Push.
+        PROXY_LISTEN=":${PORT}"
+        if [ "${#BIND_FLAGS[@]}" -ge 2 ] && [ "${BIND_FLAGS[0]}" = "-i" ]; then
+            PROXY_LISTEN="${BIND_FLAGS[1]}:${PORT}"
+        fi
+        PROXY_TLS_ARGS=()
+        if [ "$IS_SSL" = "true" ]; then
+            PROXY_TLS_ARGS=("--cert" "$HOME/.config/eterna/ssl/cert.pem" "--key" "$HOME/.config/eterna/ssl/privkey.pem")
+        fi
+
+        setsid -f env -u TMUX -u TMUX_PANE ttyd -p 9010 -i 127.0.0.1 -a -W \
+            -I "$UI_DIR/index.html" \
+            -t rendererType=canvas \
+            -t cursorBlink=true \
+            -t cursorStyle=block \
+            -t fontSize=13 \
+            -t "fontFamily=Consolas, Cascadia Mono, JetBrains Mono, Liberation Mono, Menlo, monospace" \
+            -t "theme=$THEME_DARK" \
+            "${AUTH_FLAGS[@]}" \
+            env ETERNA_WEB=1 "$SCRIPT_DIR/eterna" cli >/dev/null 2>&1
+
+        sleep 0.3
+
+        setsid -f env ETERNA_AUTH_USER="${ETERNA_AUTH_USER:-}" ETERNA_AUTH_PASS="${ETERNA_AUTH_PASS:-}" \
+            eterna-moon push-proxy \
+            --listen "$PROXY_LISTEN" \
+            --upstream "http://127.0.0.1:9010" \
+            --sw "$UI_DIR/sw.js" \
+            "${PROXY_TLS_ARGS[@]}" >/dev/null 2>&1
+    else
+        # Fallback: direct ttyd without push proxy.
+        setsid -f env -u TMUX -u TMUX_PANE ttyd -p $PORT "${BIND_FLAGS[@]}" -a -W \
+            -I "$UI_DIR/index.html" \
+            -t rendererType=canvas \
+            -t cursorBlink=true \
+            -t cursorStyle=block \
+            -t fontSize=13 \
+            -t "fontFamily=Consolas, Cascadia Mono, JetBrains Mono, Liberation Mono, Menlo, monospace" \
+            -t "theme=$THEME_DARK" \
+            "${AUTH_FLAGS[@]}" \
+            "${SSL_FLAGS[@]}" \
+            env ETERNA_WEB=1 "$SCRIPT_DIR/eterna" cli >/dev/null 2>&1
+    fi
 
     sleep 0.5
 fi
@@ -327,18 +367,18 @@ fi
 
 if [ "$LOCAL_MODE" = "true" ]; then
     echo -e "  ${C_GRAY}Security:  ${C_RESET}${C_GREEN}Loopback 127.0.0.1 (closed externally)${C_RESET}"
-    if [ -n "$PUB_IP" ]; then
-        echo -e "  ${C_GRAY}Tunnel:    ${C_RESET}${C_BOLD}ssh -L ${PORT}:127.0.0.1:${PORT} ${USER}@${PUB_IP}${C_RESET}"
-    fi
+    _tunnel_host="${PUB_IP:-<node-ip>}"
+    echo -e "  ${C_GRAY}Open once (local machine, runs in background):${C_RESET}"
+    echo -e "    ${C_CYAN}ssh -f -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -L ${PORT}:127.0.0.1:${PORT} ${USER}@${_tunnel_host}${C_RESET}"
+    echo -e "  ${C_GRAY}Close tunnel (local machine):${C_RESET}"
+    echo -e "    ${C_BOLD}pkill -f \"${PORT}:127.0.0.1:${PORT}\"${C_RESET}"
     _LOCAL_HINT_MARKER="$HOME/.config/eterna/.web_local_hint_shown"
     if [ ! -f "$_LOCAL_HINT_MARKER" ]; then
         mkdir -p "$HOME/.config/eterna"
         touch "$_LOCAL_HINT_MARKER"
-        _tunnel_host="${PUB_IP:-<server-ip>}"
         echo ""
-        echo -e "  ${C_VIOLET}ℹ${C_RESET} ${C_BOLD}First-time Local Mode setup:${C_RESET}"
-        echo -e "    ${C_GRAY}1. Run on your PC:${C_RESET}  ${C_CYAN}ssh -f -N -L ${PORT}:127.0.0.1:${PORT} ${USER}@${_tunnel_host}${C_RESET}"
-        echo -e "       ${C_GRAY}(-f -N keeps the tunnel in background; closing it ends browser access)${C_RESET}"
+        echo -e "  ${C_VIOLET}ℹ${C_RESET} ${C_BOLD}Local Mode:${C_RESET}"
+        echo -e "    ${C_GRAY}1. Run the Open command above once on your local machine (console can be closed).${C_RESET}"
         echo -e "    ${C_GRAY}2. Open in browser:${C_RESET} ${C_CYAN}${URL}${C_RESET}"
         echo -e "    ${C_GRAY}Switch to Public HTTPS later:${C_RESET} ${C_BOLD}eterna web stop && eterna -w --public${C_RESET}"
     fi
@@ -366,8 +406,11 @@ else
     echo -e "  ${C_GRAY}Security:  ${C_RESET}${C_GRAY}HTTP (Loopback 127.0.0.1 / PWA ready)${C_RESET}"
 fi
 
-# Auto-open 9009/tcp in UFW only when it was closed before launch (marker tracks ownership)
-if { [ "$IS_SSL" = "true" ] || [ "$ALLOW_INSECURE" = "true" ] || [ "$IS_WSL" = "true" ]; } && command -v ufw &>/dev/null; then
+# Auto-open 9009/tcp in UFW only when exposing externally and it was closed before launch.
+if [ "$LOCAL_MODE" != "true" ] && { [ "$IS_SSL" = "true" ] || [ "$ALLOW_INSECURE" = "true" ]; } && command -v ufw &>/dev/null; then
+    if [ "${EUID:-$(id -u)}" -ne 0 ] && ! sudo -n true 2>/dev/null; then
+        echo ""
+    fi
     if _ufw_sudo ufw status 2>/dev/null | grep -q "^Status: active"; then
         if ! _ufw_sudo ufw status 2>/dev/null | grep -qE "^9009(/tcp)?[[:space:]]+ALLOW"; then
             if _ufw_sudo ufw allow 9009/tcp >/dev/null 2>&1; then

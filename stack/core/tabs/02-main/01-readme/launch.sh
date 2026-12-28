@@ -19,10 +19,20 @@ if [ -z "$LANG_DIR" ] || [ ! -f "$FRAME_DIR/$LANG_DIR/content.md" ]; then
 fi
 
 CONTENT_FILE="$FRAME_DIR/$LANG_DIR/content.md"
+WELCOME_MARKER="$HOME/.config/eterna/.welcome_seen"
+_MD_THEME="$BASE_DIR/${THEME_MD_FILE:-config/themes/default/markdown/default.json}"
+
+# First launch: open welcome guide from the top; pressing 'q' drops to bash.
+if [ ! -f "$WELCOME_MARKER" ] && command -v glow &> /dev/null; then
+  mkdir -p "$HOME/.config/eterna"
+  touch "$WELCOME_MARKER"
+  clear
+  PAGER="less -r --mouse -+F -~ +g -PsScroll\\:wheel\\|\\[q\\]Terminal" glow -s "$_MD_THEME" -w 75 -p "$CONTENT_FILE"
+fi
 
 # Buffer rendered markdown in memory to prevent streaming scroll flicker
 if command -v glow &> /dev/null; then
-  _BUFFER=$(glow -s "$BASE_DIR/${THEME_MD_FILE:-config/themes/default/markdown/default.json}" -w 75 "$CONTENT_FILE")
+  _BUFFER=$(glow -s "$_MD_THEME" -w 75 "$CONTENT_FILE")
 else
   _BUFFER=$(cat "$CONTENT_FILE")
 fi

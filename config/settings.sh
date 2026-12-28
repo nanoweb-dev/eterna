@@ -2,7 +2,7 @@
 # ETERNA User Settings
 
 STACK="core"
-LOCALE="ru"
+LOCALE="en"
 THEME="default"
 INSTALL_MODE="minimal"
 WEB_MODE=""

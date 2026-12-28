@@ -1,21 +1,21 @@
 # 💠 Window Manager (TMUX)
 `tmux` — splits the terminal into panes and tabs.
 
-## 🖱️ Mouse
-- **Double click**          — expand pane to full screen (and back).
-- **LMB / MMB / Scroll**    — focus pane under cursor.
-- **Drag borders**          — resize pane.
-- **`Alt` + wheel**           — switch tabs left / right.
+## 🖱 Mouse
+- **Double click**          — Expand pane to full screen (and back).
+- **LMB / MMB / Scroll**    — Focus pane under cursor.
+- **Drag borders**          — Resize pane.
+- **`Alt` + wheel**           — Switch tabs left / right.
 
-## ⌨️ Keyboard
-- `[Shift+←]` / `[Shift+→]` — switch tabs left / right.
-- `[Shift+↑]` / `[Shift+↓]` — interactive list of all tabs and panes.
-- `[Shift+Tab]`           — cycle between panes (frames).
-- `[Ctrl+B]`, then `[w]`    — alternative shortcut for tab list.
-- `[Esc]`                 — exit pane Zoom mode.
-- `[Ctrl+X]`              — close / reconnect ETERNA session.
+## ⌨ Keyboard
+- `[Shift+←]` / `[Shift+→]` — Switch tabs left / right.
+- `[Shift+↑]` / `[Shift+↓]` — Interactive list of all tabs and panes.
+- `[Shift+Tab]`           — Cycle between panes (frames).
+- `[Ctrl+B]`, then `[w]`    — Alternative shortcut for tab list.
+- `[Esc]`                 — Exit pane Zoom mode.
+- `[Ctrl+X]`              — Close / reconnect ETERNA session.
 
-## 🗂️ Tab actions (windows)
+## 🗂 Tab actions (windows)
 - **Right click on tab name (hold):**
 - `Swap Left (l)`         — Move tab left
 - `Swap Right (r)`        — Move tab right
@@ -41,4 +41,4 @@
 - `Zoom (z)`              — Toggle maximize pane to full screen
 
 ## 💻 Terminal commands
-- `menu` — return to startup menu / program (aliases: `reload`, `ui`)
+- `menu` — Return to startup menu / program (aliases: `reload`, `ui`)

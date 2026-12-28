@@ -79,3 +79,13 @@ Report vulnerabilities or supply-chain anomalies via **GitHub Private Vulnerabil
 * **No Private Keys on Node:** Ephemeral key generation displays the private key once (with `OSC 52` clipboard transfer) and immediately deletes it from disk, leaving only the public key on the server.
 * **Local-First Docs & Gated Workflow:** Agents resolve version-pinned instructions locally in `~/.config/eterna/docs/en/ai/` first (falling back to GitHub `raw` / `--help` / `llms.txt`) and must pass the gated reading order (Node Context → Tab Guide → Ops/Service/Checklist) before taking action.
 * **Enforcement Boundary:** Behavioral guardrails live in [AI_PROTOCOL.md](docs/en/ai/AI_PROTOCOL.md); hard security is enforced by Unix permissions, `tmux` socket isolation, and `sudoers`.
+
+---
+
+## Web Push & Alerts (VAPID)
+
+* **Loopback Upstream Proxy:** When `eterna-moon` is installed, `eterna-web` runs `ttyd` on `127.0.0.1:9010` behind `eterna-moon push-proxy` on `:9009` to serve same-origin `/sw.js` and `/api/push/*` while forwarding HTTP and WebSocket (`/ws`) traffic.
+* **Shared Authentication & TLS:** `/sw.js` and all `/api/push/*` endpoints enforce the same `eterna pw` Basic Auth credentials using constant-time comparison (`crypto/subtle.ConstantTimeCompare`). In `--public` mode, `push-proxy` terminates TLS using the configured certificate/key pair.
+* **Key & Subscription Storage:** VAPID ECDSA P-256 keys (`~/.local/share/eterna-moon/vapid.json`), browser subscriptions (`subscriptions.json`), and alert settings (`alerts.conf`) are stored locally with `chmod 600`. Expired push endpoints (`404`/`410`) are automatically pruned.
+* **End-to-End Encrypted Delivery:** Payloads sent to browser push relays (e.g., FCM/Mozilla/Apple) are encrypted with RFC 8291 and signed with VAPID (RFC 8292). No third-party ETERNA relay server or telemetry is involved; optional `WEBHOOK_URL` dispatch is opt-in and local to `collect.sh`.
+* **Browser Secure Context Requirement:** Native PWA Push requires `--public` (HTTPS) or `--local` (`127.0.0.1`). Plain HTTP (`--insecure`) cannot register Service Workers or browser Push.

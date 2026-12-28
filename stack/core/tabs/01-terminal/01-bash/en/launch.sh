@@ -204,7 +204,7 @@ _collect_status() {
 
   CUR_PORT=$(get_active_ssh_port)
   if [ "$CUR_PORT" = "22" ]; then
-    ST_PORT="${C_RED}[ 22 (Danger) ]${C_RESET}"
+    ST_PORT="${C_YELLOW}[ 22 (Default) ]${C_RESET}"
   else
     ST_PORT="${C_GREEN}[ $CUR_PORT (Custom) ]${C_RESET}"
   fi

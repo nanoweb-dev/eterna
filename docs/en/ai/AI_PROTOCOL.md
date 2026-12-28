@@ -9,6 +9,7 @@ Editable: Read-Only (Reference).
 >
 > - **Scope:** `docs/en/ai/` contains optional instructions for operators who connect their own AI agent over SSH—ETERNA includes no built-in AI.
 > - **Feed to AI Agent:** `https://raw.githubusercontent.com/nanoweb-dev/eterna/master/docs/en/ai/AI_PROTOCOL.md`
+> - **Quick Setup:** Configure the AI user, privilege tier (`Read-Only` / `Guided` / `Admin`), and SSH keys from the **`Terminal`** tab (`?tab=terminal` → `12) AI agent access`). The wizard outputs a ready-to-paste prompt with this protocol link automatically.
 > - **Purpose:** Governs how an AI agent (IDE assistant, CLI agent, or chat model) observes, assists, and executes diagnostics alongside a human operator on a live ETERNA node.
 > - **Capabilities:** Read-only screen inspection (`capture-pane`), guided TUI interaction (`send-keys`), process-scoped diagnostics, and three-tier privilege boundaries (`Read-Only` → `Guided` → `Admin`).
 > - **Core Principle:** **Shared Single-Tab Visibility + Behavioral Guardrails.** Human and AI stay on the exact same `tmux` tab in real time—never running blind background scans, never hijacking the operator's session, and avoiding VDS-banning abuse patterns or SSH lockouts.

@@ -10,7 +10,7 @@
 #
 # The web panel (ttyd) invokes this script as: eterna cli [tab]
 
-ETERNA_VERSION="v26.12.4"
+ETERNA_VERSION="v26.12.5"
 SESSION="user_env"
 
 # Prepend ~/.local/bin so ETERNA fallback binaries (e.g. tmux >= 3.4) override older host packages
@@ -53,6 +53,12 @@ SCRIPT_DIR="$( cd -P "$( dirname "$SOURCE" )" >/dev/null 2>&1 && pwd )"
 BASE_DIR="$(dirname "$SCRIPT_DIR")"
 
 SETTINGS_FILE="$BASE_DIR/config/settings.sh"
+LAST_MODE_FILE="$HOME/.config/eterna/.last_mode"
+
+_save_last_mode() {
+  mkdir -p "$HOME/.config/eterna" 2>/dev/null || true
+  printf "%s\n" "$1" > "$LAST_MODE_FILE" 2>/dev/null || true
+}
 
 # Load user settings (STACK, LOCALE, THEME)
 _load_settings() {
@@ -459,6 +465,16 @@ fi
 if [ "$CLIENT_LANG" = "-w" ] || [ "$CLIENT_LANG" = "--web" ] || [ "$CLIENT_LANG" = "web" ] || [ "$CLIENT_LANG" = "start" ]; then
     # Forward remaining options to eterna-web (status / stop / kill / restart / --local / --public / --insecure)
     shift
+    case "${1:-}" in
+        stop|kill|status|restart|--stop|--kill|--status|--restart) ;;
+        *)
+            if [ $# -gt 0 ]; then
+                _save_last_mode "web $*"
+            else
+                _save_last_mode "web"
+            fi
+            ;;
+    esac
     exec "$SCRIPT_DIR/eterna-web" "$@"
 fi
 
@@ -533,6 +549,9 @@ if [ "$CLIENT_LANG" = "reset" ] || [ "$CLIENT_LANG" = "--reset" ] || \
    [ "$CLIENT_LANG" = "restart" ] || [ "$CLIENT_LANG" = "--restart" ] || \
    [ "$CLIENT_LANG" = "-r" ]; then
 
+    # Survive SIGHUP when invoked from inside a tmux/ttyd pane that we are resetting.
+    trap '' HUP
+
     # Dev-sync: if run from workspace root, sync stack/, config/, bin/ and ui/
     # to ~/.config/eterna/ (ttyd serves ui/ from there — without this the web
     # panel keeps running a stale index.html).
@@ -558,6 +577,8 @@ if [ "$CLIENT_LANG" = "reset" ] || [ "$CLIENT_LANG" = "--reset" ] || \
     fi
 
     # Stop web panel before killing session to avoid race condition
+    pkill -u "$(id -u)" -f "eterna-moon push-proxy" 2>/dev/null || true
+    pkill -u "$(id -u)" -f "ttyd -p 9010" 2>/dev/null || true
     pkill -u "$(id -u)" -f "ttyd -p 9009" 2>/dev/null || true
 
     # Kill session cleanly; if tmux is hung/deadlocked, force-kill server and processes
@@ -581,6 +602,21 @@ if [ "$CLIENT_LANG" = "reset" ] || [ "$CLIENT_LANG" = "--reset" ] || \
         exec "$SCRIPT_DIR/eterna-web" "${@:3}"
     elif [ "$2" = "cli" ]; then
         exec "$0"
+    elif [ -f "$LAST_MODE_FILE" ]; then
+        _last_mode="$(cat "$LAST_MODE_FILE" 2>/dev/null || true)"
+        if [[ "$_last_mode" == web* ]]; then
+            read -r -a _last_args <<< "${_last_mode#web}"
+            echo -e "  ${C_GRAY}Restarting last mode:${C_RESET} ${C_BOLD}eterna -w${_last_args:+ ${_last_args[*]}}${C_RESET}\n"
+            sleep 0.3
+            if [ -n "${TMUX:-}" ]; then
+                setsid -f env -u TMUX -u TMUX_PANE "$SCRIPT_DIR/eterna-web" "${_last_args[@]}" </dev/null >/tmp/eterna-restart.log 2>&1
+                exit 0
+            fi
+            exec env -u TMUX -u TMUX_PANE "$SCRIPT_DIR/eterna-web" "${_last_args[@]}"
+        elif [ "$_last_mode" = "cli" ]; then
+            echo -e "  ${C_GRAY}Restarting last mode:${C_RESET} ${C_BOLD}eterna${C_RESET}\n"
+            exec "$0"
+        fi
     fi
     echo -e "  ${C_GRAY}Start console:${C_RESET}   ${C_BOLD}eterna${C_RESET}"
     echo -e "  ${C_GRAY}Start web panel:${C_RESET} ${C_BOLD}eterna -w${C_RESET}\n"
@@ -1014,6 +1050,9 @@ _ET_BG="${_ET_BG:-#1e1e1e}"
 if [ -z "$TMUX" ] && [ -t 1 ]; then
     printf '\033]11;%s\033\\' "$_ET_BG"
 fi
+
+# Record CLI as last launched mode (skip when spawned inside ttyd web panel)
+[ -z "${ETERNA_WEB:-}" ] && _save_last_mode "cli"
 
 # Attach and hand control to the user (satellite session preserves other clients)
 tmux attach-session -t "$ATTACH_TARGET"

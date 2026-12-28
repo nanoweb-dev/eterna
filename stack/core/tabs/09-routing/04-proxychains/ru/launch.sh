@@ -296,7 +296,7 @@ EOF
         1)
           clear
           echo ""
-          echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} ☁️ CLOUDFLARE WARP (WGCF + WIREPROXY) ${C_RESET}"
+          echo -e "  ${C_TITLE_FG}${C_TITLE_BG}${C_BOLD} ☁ CLOUDFLARE WARP (WGCF + WIREPROXY) ${C_RESET}"
           echo ""
           _ARCH=$(uname -m)
           [ "$_ARCH" = "aarch64" ] && _A_WARP="arm64" || _A_WARP="amd64"

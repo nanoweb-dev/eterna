@@ -15,6 +15,16 @@ STRICT CHANGELOG POLICY:
 
 ## [Unreleased]
 
+## [v26.12.5] - 2026-12-29
+
+### Added
+- Built-in `eterna-moon` 9-pane timeline monitor with 14-day local metrics history and `lnav` alert log view, bundled in `vendor-core`.
+- Native PWA Web Push notifications (VAPID) with per-host naming, alert severity levels, and optional webhook delivery.
+
+### Fixed
+- Web terminal rendering stability and Unicode emoji width alignment across panes.
+- Clean `eterna -r` restart preserving the last active mode (web or CLI) without nested session loops.
+
 ## [v26.12.4] - 2026-12-28
 
 ### Added

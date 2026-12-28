@@ -9,7 +9,8 @@ Editable: Read-Only (Reference) — never store live node secrets or IPs in this
 
 ## Key Paths (On Managed Node)
 - **Install root:** `~/.config/eterna/` (or `/root/.config/eterna/`)
-- **CLI entrypoints:** `~/.local/bin/eterna`, `~/.local/bin/eterna-web`
+- **CLI entrypoints:** `~/.local/bin/eterna`, `~/.local/bin/eterna-web`, `~/.local/bin/eterna-moon`
+- **Timeline & alerts (`moon`):** `~/.local/share/eterna-moon/` (14-day `metrics.csv`, `alerts.log`, PWA Web Push keys/subscriptions)
 - **Local AI docs (version-pinned):** `~/.config/eterna/docs/en/ai/`
 - **Per-node AI context & log:** `~/.config/eterna/user/ai-context.md` (`chmod 600`)
 

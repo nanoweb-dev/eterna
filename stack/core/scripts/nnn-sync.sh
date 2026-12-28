@@ -49,6 +49,32 @@ while true; do
             # Background debounce timer: cd to directory if cursor rests for 300ms
             (
                 sleep 0.3
+                pane_has_pager() {
+                    local queue="$1" p children c comm
+                    while [ -n "$queue" ]; do
+                        p="${queue%% *}"
+                        if [ "$queue" = "$p" ]; then queue=""; else queue="${queue#* }"; fi
+                        children=$(pgrep -P "$p" 2>/dev/null || true)
+                        for c in $children; do
+                            comm=$(cat "/proc/$c/comm" 2>/dev/null || true)
+                            case "$comm" in
+                                less|glow) return 0 ;;
+                            esac
+                            queue="${queue:+$queue }$c"
+                        done
+                    done
+                    return 1
+                }
+                # Exit first-run welcome pager (glow/less) so launch.sh prints welcome + bash prompt.
+                pane_pid=$(tmux display-message -p -t user_env:1.0 '#{pane_pid}' 2>/dev/null || true)
+                if [ -n "$pane_pid" ] && pane_has_pager "$pane_pid"; then
+                    tmux send-keys -t user_env:1.0 q 2>/dev/null || true
+                    for _i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+                        sleep 0.1
+                        pane_has_pager "$pane_pid" || break
+                    done
+                    sleep 0.3
+                fi
                 escaped_dir=$(printf %q "$dir")
                 tmux send-keys -t user_env:1.0 C-u " cd $escaped_dir" C-m 2>/dev/null || true
             ) &
